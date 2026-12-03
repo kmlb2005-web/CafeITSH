@@ -28,10 +28,12 @@ public class ControladorMenu {
         return servicioMenu.listarCategorias();
     }
 
-    /** Productos disponibles; filtro opcional por categoría (?categoria=id). */
+    /** Productos disponibles; filtros opcionales por categoría y nombre. */
     @GetMapping("/productos")
     public List<RespuestaProducto> productos(@RequestParam(name = "categoria", required = false)
-                                             Long categoriaId) {
-        return servicioMenu.listarProductos(categoriaId);
+                                              Long categoriaId,
+                                             @RequestParam(name = "nombre", required = false)
+                                              String nombre) {
+        return servicioMenu.listarProductos(categoriaId, nombre);
     }
 }

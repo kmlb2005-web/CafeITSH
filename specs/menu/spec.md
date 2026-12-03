@@ -2,7 +2,7 @@
 
 **Módulo:** menu
 **Sprint:** 1
-**Estado:** aprobada e implementada
+**Estado:** aprobada e implementada; ampliada por `specs/009-operacion-por-rol/spec.md`, que prevalece donde haya contradicción, y por `specs/010-limpieza-y-crud-eliminacion/spec.md`, que prevalece en borrado físico controlado y eliminación ADMIN de categorías y productos sin dependencias
 
 ## 1. Objetivo
 

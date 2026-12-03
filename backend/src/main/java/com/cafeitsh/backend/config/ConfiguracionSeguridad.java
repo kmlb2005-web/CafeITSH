@@ -52,23 +52,30 @@ public class ConfiguracionSeguridad {
                 .requestMatchers("/api/auth/login", "/api/auth/registro").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/prueba").permitAll()
                 // Menú público: solo consultas GET de categorías y productos
+                .requestMatchers(HttpMethod.GET, "/api/menu/dia/*/productos").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/menu/dia", "/api/menu/dia/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/menu/dia/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
                 // Pedidos: creación solo CLIENTE, consulta para usuarios autenticados
                 .requestMatchers(HttpMethod.POST, "/api/pedidos").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/pago-simulado").hasRole("CLIENTE")
                 .requestMatchers(HttpMethod.GET, "/api/pedidos", "/api/pedidos/**").authenticated()
-                // Caja: pago y corte CAJA/ADMIN; cancelación autenticada con reglas en servicio
-                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/pago").hasAnyRole("CAJA", "ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/cancelar").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/caja/**").hasAnyRole("CAJA", "ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/cocina/**").hasAnyRole("COCINA", "ADMIN")
+                // Caja: pago, mostrador y cancelación; el servicio valida dueño y estado
+                .requestMatchers(HttpMethod.POST, "/api/caja/pedidos").hasRole("CAJA")
+                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/pago").hasRole("CAJA")
+                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/cancelar")
+                        .hasAnyRole("CAJA", "CLIENTE")
+                .requestMatchers(HttpMethod.GET, "/api/caja/**").hasRole("CAJA")
+                .requestMatchers(HttpMethod.GET, "/api/cocina/**").hasRole("COCINA")
                 .requestMatchers(HttpMethod.POST, "/api/pedidos/*/en-preparacion",
-                        "/api/pedidos/*/listo").hasAnyRole("COCINA", "ADMIN")
+                        "/api/pedidos/*/listo").hasRole("COCINA")
                 .requestMatchers(HttpMethod.POST, "/api/pedidos/*/entregado")
-                        .hasAnyRole("COCINA", "CAJA", "ADMIN")
+                        .hasAnyRole("COCINA", "CAJA")
                 // Gestión de usuarios: solo ADMIN
                 .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
                 // Gestión de menú: solo ADMIN
                 .requestMatchers("/api/categorias/**", "/api/productos/**").hasRole("ADMIN")
+                .requestMatchers("/api/administracion/**").hasRole("ADMIN")
                 // Todo lo demás exige autenticación
                 .anyRequest().authenticated())
             .exceptionHandling(err -> err

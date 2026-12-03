@@ -2,7 +2,10 @@
 
 Guía rápida para quien se une al proyecto o va a ejecutar un sprint. Complementa
 `AGENTS.md` (raíz) y `docs/AGENTS.md` (reglas detalladas); **en caso de
-contradicción, esos documentos mandan**.
+contradicción, esos documentos mandan**, con `specs/009-operacion-por-rol/spec.md`
+prevaleciendo donde contradiga a specs anteriores y
+`specs/010-limpieza-y-crud-eliminacion/spec.md` en borrado físico, eliminación
+ADMIN y texto `Terminado`.
 
 ---
 
@@ -10,13 +13,13 @@ contradicción, esos documentos mandan**.
 
 1. `AGENTS.md` (raíz) — estado actual del proyecto.
 2. `docs/AGENTS.md` — reglas detalladas (proceso, seguridad, roles, pedidos).
-3. `specs/<modulo>/spec.md` — especificación del módulo. **Si no existe spec aprobada, no se implementa.**
+3. `specs/<modulo>/spec.md` — especificación del módulo. **Si no existe spec aprobada, no se implementa.** La spec 009 prevalece donde contradiga a 007/008 y a specs anteriores; la 010 prevalece en borrado físico controlado, eliminación ADMIN y texto `Terminado`.
 4. Código existente.
 5. Decisiones previamente documentadas (`docs/bitacora-desarrollo.md`, `docs/sprints.md`).
 
 Si un documento contradice al código, **informar la diferencia y esperar decisión**.
 
-## 2. Estado actual del sistema (25/11/2026)
+## 2. Estado actual del sistema (29/11/2026)
 
 ### Stack
 
@@ -26,17 +29,19 @@ Si un documento contradice al código, **informar la diferencia y esperar decisi
 | Seguridad | Spring Security 7 + JWT (jjwt 0.13.0), BCrypt |
 | BD | MySQL 8 en Docker (contenedor `cafeitsh-mysql`, host **3307**) |
 | Migraciones | Flyway (`backend/src/main/resources/db/migraciones/`) |
-| Frontend | Flutter (aún no creado) |
+| Frontend | Flutter en `frontend/`; diez pantallas del cliente, token JWT solo en memoria |
 
 ### Sprints completados
 
 - **Sprint 0** ✅ — base transversal: Flyway, seguridad JWT, autenticación y usuarios.
 - **Sprint 1** ✅ — menú: categorías y productos.
-- **Sprint 2** ✅ — pedidos: creación y consulta (horario/ventana configurable; transiciones diferidas).
+- **Sprint 2** ✅ — pedidos: creación y consulta.
 - **Sprint 3** ✅ — caja: pago, cancelación y corte básico.
-- **Sprint 4** ✅ — cocina: vista de pendientes y transiciones hasta `ENTREGADO`,
-  verificado con 99 pruebas en verde y `mvnw.cmd package` BUILD SUCCESS.
-- **Sprint 5** ⏳ pendiente — ver alcance en docs/sprints.md.
+- **Sprint 4** ✅ — cocina: vista de pendientes y transiciones hasta `ENTREGADO`.
+- **Sprint 5** ✅ — cierre del backend y documentación de endpoints; CORS configurable.
+- **Sprint 6** ✅ — frontend Flutter, rediseño visual y operaciones por rol.
+- **Ampliación 009** ✅ — operación completa por rol, búsqueda, menú del día, pago simulado, mostrador y borrado lógico; **ADMIN solo administra**.
+- **Ampliación 010** ✅ — limpieza física controlada, eliminación ADMIN de catálogos y usuarios no protegidos, y botón de cocina `Terminado` hacia `LISTO`.
 
 ### Tablas y migraciones
 
@@ -46,53 +51,45 @@ Si un documento contradice al código, **informar la diferencia y esperar decisi
 | V2__crear_tablas_menu.sql | categorias, productos |
 | V3__crear_tablas_pedidos.sql | pedidos, pedido_items |
 | V4__crear_tabla_pagos_y_auditoria_cancelacion.sql | pagos y auditoría de cancelación/reembolso en pedidos |
-### Roles
+| V5__ampliar_operacion_por_rol.sql | `pedidos.tipo/cliente_nombre_mostrador/archivado`, `productos.activo/especial`, `menu_del_dia`, `menu_del_dia_producto`; borrado lógico sin `DELETE`/`DROP`/`TRUNCATE` |
 
-`Rol`: **ADMIN, CAJA, COCINA, CLIENTE** (catálogo fijo en `entity/Rol.java`).
+No se registró copia de seguridad previa a V5: debe hacerse antes de aplicarla en un entorno real. En local, Flyway la aplicó durante las pruebas.
+
+### Roles y operaciones (specs 009 y 010)
+
+| Rol | Operaciones permitidas | No hace |
+|---|---|---|
+| ADMIN | Resumen y conteos; catálogos; alta/edición/desactivación y eliminación de usuarios CAJA/COCINA; menú del día; pedidos archivados; `DELETE` físico de categorías, productos y usuarios sin dependencias, excepto cuatro cuentas protegidas | No crea pedidos, no cobra, no cancela y no ejecuta transiciones ni entregas |
+| CAJA | Búsqueda/filtro; pedido de mostrador pagado en efectivo; cobro; cancelación; corte; marcar entregas | No administra, no ve tablero de cocina y no sigue pedidos de cliente |
+| COCINA | Pedidos `PAGADO` anticipados y de mostrador; `EN_PREPARACION`, `LISTO`, `ENTREGADO` | No cobra, no cancela y no administra |
+| CLIENTE | Menú, carrito, pago simulado, seguimiento, cancelación de su `PENDIENTE`, avisos locales y perfil | No ve operaciones internas ni pedidos ajenos |
+
+La autorización se verifica siempre en el backend, nunca solo ocultando pantallas en Flutter.
 
 ### Endpoints existentes
 
-| Método | Ruta | Acceso |
-|---|---|---|
-| POST | `/api/auth/registro` | público (registro de cliente) |
-| POST | `/api/auth/login` | público → token JWT |
-| GET | `/api/auth/me` | autenticado |
-| GET | `/api/usuarios` | ADMIN |
-| POST | `/api/usuarios` | ADMIN |
-| PUT | `/api/usuarios/{id}` | ADMIN |
-| GET | `/api/menu/categorias` | público (solo categorías activas) |
-| GET | `/api/menu/productos` (`?categoria=id`) | público (solo productos disponibles) |
-| GET | `/api/categorias` | ADMIN (lista completa) |
-| POST | `/api/categorias` | ADMIN → 201 |
-| PUT | `/api/categorias/{id}` | ADMIN |
-| PUT | `/api/categorias/{id}/desactivar` | ADMIN |
-| GET | `/api/productos` | ADMIN (lista completa) |
-| POST | `/api/productos` | ADMIN → 201 |
-| PUT | `/api/productos/{id}` | ADMIN |
-| PUT | `/api/productos/{id}/desactivar` | ADMIN |
-| POST | `/api/pedidos` | CLIENTE (crea pedido en `PENDIENTE`) |
-| GET | `/api/pedidos` | autenticado (CLIENTE: propios; CAJA/COCINA/ADMIN: todos) |
-| GET | `/api/pedidos/{id}` | autenticado (CLIENTE solo dueño) |
-| POST | `/api/pedidos/{id}/pago` | CAJA/ADMIN (registra pago, `PENDIENTE -> PAGADO`) |
-| POST | `/api/pedidos/{id}/cancelar` | autenticado (CLIENTE propio `PENDIENTE`; CAJA/ADMIN `PENDIENTE` o `PAGADO` antes de `EN_PREPARACION`) |
-| GET | `/api/caja/corte?fecha=YYYY-MM-DD` | CAJA/ADMIN (corte diario, zona `America/Mexico_City`) |
-| GET | `/api/cocina/pedidos` | COCINA/ADMIN (pedidos `PAGADO`) |
-| POST | `/api/pedidos/{id}/en-preparacion` | COCINA/ADMIN (`PAGADO -> EN_PREPARACION`) |
-| POST | `/api/pedidos/{id}/listo` | COCINA/ADMIN (`EN_PREPARACION -> LISTO`) |
-| POST | `/api/pedidos/{id}/entregado` | COCINA/CAJA/ADMIN (`LISTO -> ENTREGADO`) |
-| GET | `/api/prueba` | público (endpoint de prueba heredado; no eliminar) |
+Hay **40 endpoints** documentados con parámetros y códigos de error en `docs/endpoints-api.md`. Acceso vigente:
 
-> Pedidos: sin endpoints de edición ni DELETE. Sprint 3 agrega pago/cancelación/corte; Sprint 4 agrega las transiciones `PAGADO -> EN_PREPARACION -> LISTO -> ENTREGADO` (sin saltos) y la vista `/api/cocina/pedidos`. Entrega validada en `America/Mexico_City` dentro del horario de servicio configurable (`cafeitsh.horario-apertura`, `cafeitsh.horario-cierre`, `cafeitsh.tiempo-preparacion-minutos`, `cafeitsh.margen-cierre-minutos`; iniciales `08:00`, `20:00`, `15`, `15`), sin exigir alineación a grilla.
+| Método y ruta | Acceso |
+|---|---|
+| `POST /api/auth/registro`, `POST /api/auth/login`, `GET /api/prueba` | público |
+| `GET /api/menu/categorias`, `GET /api/menu/productos?categoria=&nombre=`, `GET /api/menu/dia?fecha=` | público |
+| `GET /api/auth/me` | autenticado |
+| `POST /api/pedidos`, `POST /api/pedidos/{id}/pago-simulado` | CLIENTE |
+| `GET /api/pedidos`, `GET /api/pedidos/{id}` | propios para CLIENTE; todos para CAJA/COCINA/ADMIN; `?archivado=true` solo ADMIN |
+| `POST /api/caja/pedidos`, `POST /api/pedidos/{id}/pago`, `GET /api/caja/corte?fecha=` | CAJA |
+| `POST /api/pedidos/{id}/cancelar` | CLIENTE dueño en `PENDIENTE`; CAJA en `PENDIENTE`/`PAGADO` |
+| `GET /api/cocina/pedidos`, `POST /api/pedidos/{id}/en-preparacion`, `POST /api/pedidos/{id}/listo` | COCINA |
+| `POST /api/pedidos/{id}/entregado` | COCINA, CAJA |
+| `/api/administracion/**`, `GET /api/menu/dia/{id}/productos`, `/api/usuarios`, `/api/categorias`, `/api/productos`, `DELETE /api/categorias/{id}`, `DELETE /api/productos/{id}`, `DELETE /api/usuarios/{id}` | ADMIN |
+
+> Pedidos: sin edición ni DELETE. Anticipación mínima de **10 minutos** (08:00–20:00, margen de cierre 15, sin alineación a grilla). El anticipado nace `PENDIENTE`; el de mostrador lo registra CAJA ya `PAGADO`, con hora inmediata y sin anticipación. El pago simulado es un endpoint separado que crea `Pago SIMULADO` y pasa `PENDIENTE → PAGADO`. El botón de cocina para `EN_PREPARACION → LISTO` dice **`Terminado`** e invoca `POST /api/pedidos/{id}/listo`: no existe estado `TERMINADO`. La eliminación ADMIN es física, respeta dependencias y conserva cuatro cuentas protegidas.
 
 ### Pruebas
 
-- **99 pruebas** confirmadas en verde al cierre del Sprint 4 (`mvnw.cmd test` y
-  `mvnw.cmd package`) contra la BD real — no hay H2 ni Testcontainers.
-- Archivos: `ControladorAutenticacionTests` (9), `ControladorMenuTests` (13),
-  `ControladorPedidoTests` (9), `ControladorCajaTests` (6), `ControladorCocinaTests` (5),
-  `ServicioJwtTests` (6), `ServicioCategoriaTests` (8), `ServicioProductoTests` (8),
-  `ServicioPedidoTests` (17), `ServicioCajaTests` (8), `ServicioCocinaTests` (9),
-  `BackendApplicationTests` (1).
+- Backend: **170 pruebas** en verde (`mvnw.cmd test`) y `mvnw.cmd package` BUILD SUCCESS, verificados por el agente contra la BD real; no hay H2 ni Testcontainers.
+- Frontend: `dart format .`, `flutter analyze` sin issues, `flutter test` (**44 pruebas**), `flutter build web` OK y HTTP 200 en `:5173`.
+- E2E contra el backend real: 56 chequeos sin fallos con los cuatro roles y los flujos 009, más 20 chequeos sin fallos de la ampliación 010 (`DELETE` por rol, cuentas protegidas, `Terminado → LISTO`). MySQL quedó limpio: 4 usuarios protegidos y 0 en el resto de tablas.
 
 ## 3. Cómo se trabaja (ciclo por sprint)
 
@@ -100,7 +97,7 @@ Si un documento contradice al código, **informar la diferencia y esperar decisi
 2. Revisar el código existente.
 3. Proponer plan y archivos a modificar → **esperar aprobación**.
 4. Implementar (solo lo aprobado).
-5. Ejecutar `mvnw.cmd test` y `mvnw.cmd package`.
+5. Ejecutar `mvnw.cmd test` y `mvnw.cmd package`; en frontend, `flutter analyze` y `flutter test`.
 6. Informar archivos cambiados y resultados de pruebas.
 7. Actualizar `docs/bitacora-desarrollo.md` (sección del sprint) y el estado en `AGENTS.md`.
 
@@ -141,11 +138,12 @@ mvnw.cmd spring-boot:run   # arranca en http://localhost:8081
   `RespuestaError {mensaje, timestamp, campos}` en español, sin stack traces.
   Validaciones de entrada con `@Valid` → 400 con detalle por campo.
 - **Seguridad:** rutas declaradas en `ConfiguracionSeguridad`
-  (`requestMatchers` con `permitAll()` / `hasRole("ADMIN")`). El token se envía en
+  (`requestMatchers` con `permitAll()` / `hasRole(...)`). El token se envía en
   `Authorization: Bearer ...`; se valida en `FiltroJwt` con `ServicioJwt`.
   **La autorización se verifica en el backend, nunca solo ocultando pantallas.**
-- **Sin borrado físico:** desactivar con flags (`activo` / `activa` / `disponible`);
-  no hay endpoints DELETE y no deben agregarse sin autorización.
+- **Sin borrado físico:** desactivar con banderas (`activo` / `activa` /
+  `disponible`) y archivar pedidos con `archivado`; no hay endpoints DELETE y no
+  deben agregarse sin autorización.
 - **Migraciones:** todo cambio de esquema = archivo nuevo `V(n+1)__descripcion.sql`
   en `backend/src/main/resources/db/migraciones/`. **Nunca editar una migración ya aplicada.**
 - **Tests:** MockMvc + contexto completo contra MySQL real; los datos de prueba
@@ -161,7 +159,7 @@ mvnw.cmd spring-boot:run   # arranca en http://localhost:8081
 - No introducir datos de tarjetas bancarias; secretos solo en variables de entorno, nunca en Git.
 - No borrar datos ni volúmenes de Docker.
 - Nunca afirmar pruebas que no se ejecutaron (`mvnw.cmd test` + `mvnw.cmd package`).
-- Reglas de negocio de pedidos (resumen en `docs/AGENTS.md` §9 y `specs/pedidos/spec.md`): pedido anticipado del **mismo día** (`America/Mexico_City`) dentro del **horario de servicio configurable** (apertura/cierre, tiempo de preparación/lead y margen antes del cierre; la hora no exige alineación a grilla), inmutable al crearse en `PENDIENTE` (Sprint 2 sin transiciones); estados **Pendiente → Pagado → En preparación → Listo → Entregado** más **Cancelado**; no modificar estados ni transiciones sin aprobación.
+- Reglas de negocio de pedidos (detalle en `docs/AGENTS.md` §9, spec 009 y `docs/endpoints-api.md`): anticipado del **mismo día** (`America/Mexico_City`) dentro de 08:00–20:00, anticipación mínima de **10 minutos**, margen de cierre 15 y sin alineación a grilla; inmutable al crearse en `PENDIENTE`. El pedido de mostrador nace `PAGADO` con `EFECTIVO` y sin anticipación. Estados **Pendiente → Pagado → En preparación → Listo → Entregado** más **Cancelado**; ADMIN no interviene en cobros, cancelaciones ni transiciones.
 
 ## 7. Dónde registrar el progreso
 

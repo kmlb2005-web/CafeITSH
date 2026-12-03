@@ -15,8 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ServicioCocina {
 
-    private static final List<Rol> ROLES_COCINA = List.of(Rol.COCINA, Rol.ADMIN);
-    private static final List<Rol> ROLES_ENTREGA = List.of(Rol.COCINA, Rol.CAJA, Rol.ADMIN);
+    private static final List<Rol> ROLES_COCINA = List.of(Rol.COCINA);
+    private static final List<Rol> ROLES_ENTREGA = List.of(Rol.COCINA, Rol.CAJA);
 
     private final PedidoRepository pedidos;
     private final UsuarioRepository usuarios;
@@ -62,6 +62,9 @@ public class ServicioCocina {
         exigirRoles(actor, rolesPermitidos);
         Pedido pedido = pedidos.findByIdParaActualizar(pedidoId)
                 .orElseThrow(() -> new ExcepcionNegocio("Pedido no encontrado", 404));
+        if (pedido.isArchivado()) {
+            throw new ExcepcionNegocio("Pedido no encontrado", 404);
+        }
         if (pedido.getEstado() != estadoOrigen) {
             throw new ExcepcionNegocio(
                     "El pedido no está en el estado requerido para esta operación", 409);

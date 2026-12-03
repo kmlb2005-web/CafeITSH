@@ -1,0 +1,762 @@
+import 'package:flutter/material.dart';
+
+import '../../core/red/excepciones.dart';
+import '../../modelos/categoria_admin.dart';
+import '../../modelos/pedido.dart';
+import '../../modelos/producto_admin.dart';
+import '../../modelos/usuario.dart';
+import '../tema.dart';
+
+Future<void> mostrarFormulario({
+  required BuildContext context,
+  required String titulo,
+  required Widget Function(void Function() cerrar) contenido,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (BuildContext contexto) {
+      return StatefulBuilder(
+        builder:
+            (BuildContext contextoDialogo, void Function(void Function()) _) {
+              return AlertDialog(
+                title: Text(titulo),
+                content: SingleChildScrollView(
+                  child: contenido(() {
+                    final navegador = Navigator.of(contexto);
+                    if (navegador.canPop()) navegador.pop();
+                  }),
+                ),
+              );
+            },
+      );
+    },
+  );
+}
+
+class FormularioCategoria extends StatefulWidget {
+  final CategoriaAdmin? categoria;
+  final Future<void> Function(Map<String, dynamic> datos) alGuardar;
+
+  const FormularioCategoria({
+    super.key,
+    this.categoria,
+    required this.alGuardar,
+  });
+
+  @override
+  State<FormularioCategoria> createState() => _FormularioCategoriaState();
+}
+
+class _FormularioCategoriaState extends State<FormularioCategoria> {
+  late final TextEditingController _nombre;
+  late bool _activa;
+  String? _error;
+  bool _guardando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nombre = TextEditingController(text: widget.categoria?.nombre ?? '');
+    _activa = widget.categoria?.activa ?? true;
+  }
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        TextField(
+          controller: _nombre,
+          decoration: const InputDecoration(labelText: 'Nombre'),
+          maxLength: 100,
+        ),
+        if (widget.categoria != null)
+          SwitchListTile(
+            value: _activa,
+            onChanged: _guardando
+                ? null
+                : (bool valor) => setState(() => _activa = valor),
+            title: const Text('Categoría activa'),
+          ),
+        if (_error != null) _mensaje(_error!),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(
+            onPressed: _guardando ? null : _guardar,
+            child: Text(
+              widget.categoria == null
+                  ? 'Crear categoría'
+                  : 'Guardar categoría',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _guardar() async {
+    final nombre = _nombre.text.trim();
+    if (nombre.length < 2) {
+      setState(() => _error = 'El nombre debe tener al menos 2 caracteres.');
+      return;
+    }
+    setState(() {
+      _error = null;
+      _guardando = true;
+    });
+    try {
+      await widget.alGuardar(<String, dynamic>{
+        'nombre': nombre,
+        if (widget.categoria != null) 'activa': _activa,
+      });
+    } on ExcepcionApi catch (fallo) {
+      if (mounted) setState(() => _error = fallo.mensaje);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo guardar la categoría.');
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+}
+
+class FormularioProducto extends StatefulWidget {
+  final List<CategoriaAdmin> categorias;
+  final ProductoAdmin? producto;
+  final Future<void> Function(Map<String, dynamic> datos) alGuardar;
+
+  const FormularioProducto({
+    super.key,
+    required this.categorias,
+    this.producto,
+    required this.alGuardar,
+  });
+
+  @override
+  State<FormularioProducto> createState() => _FormularioProductoState();
+}
+
+class _FormularioProductoState extends State<FormularioProducto> {
+  late final TextEditingController _nombre;
+  late final TextEditingController _descripcion;
+  late final TextEditingController _precio;
+  late int? _categoriaId;
+  late bool _disponible;
+  late bool _activo;
+  late bool _especial;
+  String? _error;
+  bool _guardando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nombre = TextEditingController(text: widget.producto?.nombre ?? '');
+    _descripcion = TextEditingController(
+      text: widget.producto?.descripcion ?? '',
+    );
+    _precio = TextEditingController(
+      text: widget.producto == null ? '' : widget.producto!.precio.toString(),
+    );
+    _categoriaId = widget.producto?.categoriaId;
+    _disponible = widget.producto?.disponible ?? true;
+    _activo = widget.producto?.activo ?? true;
+    _especial = widget.producto?.especial ?? false;
+  }
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _descripcion.dispose();
+    _precio.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        TextField(
+          controller: _nombre,
+          decoration: const InputDecoration(labelText: 'Nombre'),
+          maxLength: 100,
+        ),
+        TextField(
+          controller: _descripcion,
+          decoration: const InputDecoration(labelText: 'Descripción'),
+          maxLength: 500,
+          maxLines: 2,
+        ),
+        TextField(
+          controller: _precio,
+          decoration: const InputDecoration(labelText: 'Precio'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        DropdownButtonFormField<int>(
+          initialValue: _categoriaId,
+          decoration: const InputDecoration(labelText: 'Categoría'),
+          items: widget.categorias
+              .map(
+                (CategoriaAdmin categoria) => DropdownMenuItem<int>(
+                  value: categoria.id,
+                  child: Text(categoria.nombre),
+                ),
+              )
+              .toList(),
+          onChanged: _guardando
+              ? null
+              : (int? valor) => setState(() => _categoriaId = valor),
+        ),
+        SwitchListTile(
+          value: _disponible,
+          onChanged: _guardando
+              ? null
+              : (bool valor) => setState(() => _disponible = valor),
+          title: const Text('Disponible para venta'),
+        ),
+        SwitchListTile(
+          value: _activo,
+          onChanged: _guardando
+              ? null
+              : (bool valor) => setState(() => _activo = valor),
+          title: const Text('Producto activo'),
+        ),
+        SwitchListTile(
+          value: _especial,
+          onChanged: _guardando
+              ? null
+              : (bool valor) => setState(() => _especial = valor),
+          title: const Text('Producto especial'),
+        ),
+        if (_error != null) _mensaje(_error!),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(
+            onPressed: _guardando ? null : _guardar,
+            child: Text(
+              widget.producto == null ? 'Crear producto' : 'Guardar producto',
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _guardar() async {
+    final nombre = _nombre.text.trim();
+    final descripcion = _descripcion.text.trim();
+    final textoPrecio = _precio.text.trim();
+    final precio = double.tryParse(textoPrecio);
+    if (nombre.length < 2) {
+      setState(() => _error = 'El nombre debe tener al menos 2 caracteres.');
+      return;
+    }
+    if (descripcion.length > 500) {
+      setState(
+        () => _error = 'La descripción no puede superar 500 caracteres.',
+      );
+      return;
+    }
+    if (precio == null || precio < 0 || !_dosDecimales(textoPrecio)) {
+      setState(
+        () => _error = 'Escribe un precio válido con hasta dos decimales.',
+      );
+      return;
+    }
+    if (_categoriaId == null) {
+      setState(() => _error = 'Selecciona una categoría.');
+      return;
+    }
+    setState(() {
+      _error = null;
+      _guardando = true;
+    });
+    try {
+      await widget.alGuardar(<String, dynamic>{
+        'nombre': nombre,
+        'descripcion': descripcion,
+        'precio': precio,
+        'activo': _activo,
+        'especial': _especial,
+        'disponible': _disponible,
+        'categoriaId': _categoriaId,
+      });
+    } on ExcepcionApi catch (fallo) {
+      if (mounted) setState(() => _error = fallo.mensaje);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo guardar el producto.');
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  bool _dosDecimales(String valor) {
+    final patron = RegExp(r'^\d+(\.\d{1,2})?$');
+    return patron.hasMatch(valor);
+  }
+}
+
+class FormularioUsuario extends StatefulWidget {
+  final Usuario? usuario;
+  final Future<void> Function(Map<String, dynamic> datos) alGuardar;
+
+  const FormularioUsuario({super.key, this.usuario, required this.alGuardar});
+
+  @override
+  State<FormularioUsuario> createState() => _FormularioUsuarioState();
+}
+
+class _FormularioUsuarioState extends State<FormularioUsuario> {
+  static const List<String> _roles = <String>['CAJA', 'COCINA'];
+
+  late final TextEditingController _nombre;
+  late final TextEditingController _correo;
+  late final TextEditingController _contrasena;
+  late String _rol;
+  late bool _activo;
+  String? _error;
+  bool _guardando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nombre = TextEditingController(text: widget.usuario?.nombre ?? '');
+    _correo = TextEditingController(text: widget.usuario?.correo ?? '');
+    _contrasena = TextEditingController();
+    final rol = widget.usuario?.rol;
+    _rol = rol != null && _roles.contains(rol) ? rol : _roles.first;
+    _activo = widget.usuario?.activo ?? true;
+  }
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _correo.dispose();
+    _contrasena.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final edicion = widget.usuario != null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        TextField(
+          controller: _nombre,
+          decoration: const InputDecoration(labelText: 'Nombre'),
+          maxLength: 100,
+        ),
+        TextField(
+          controller: _correo,
+          decoration: const InputDecoration(labelText: 'Correo'),
+          keyboardType: TextInputType.emailAddress,
+        ),
+        if (!edicion)
+          TextField(
+            controller: _contrasena,
+            decoration: const InputDecoration(labelText: 'Contraseña'),
+            obscureText: true,
+          ),
+        DropdownButtonFormField<String>(
+          initialValue: _rol,
+          decoration: const InputDecoration(labelText: 'Rol'),
+          items: _roles
+              .map(
+                (String rol) =>
+                    DropdownMenuItem<String>(value: rol, child: Text(rol)),
+              )
+              .toList(),
+          onChanged: _guardando
+              ? null
+              : (String? valor) {
+                  if (valor != null) setState(() => _rol = valor);
+                },
+        ),
+        if (edicion)
+          SwitchListTile(
+            value: _activo,
+            onChanged: _guardando
+                ? null
+                : (bool valor) => setState(() => _activo = valor),
+            title: const Text('Usuario activo'),
+          ),
+        if (_error != null) _mensaje(_error!),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(
+            onPressed: _guardando ? null : _guardar,
+            child: Text(edicion ? 'Guardar usuario' : 'Crear usuario'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _guardar() async {
+    final nombre = _nombre.text.trim();
+    final correo = _correo.text.trim();
+    final contrasena = _contrasena.text;
+    if (nombre.length < 2) {
+      setState(() => _error = 'El nombre debe tener al menos 2 caracteres.');
+      return;
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(correo)) {
+      setState(() => _error = 'Escribe un correo válido.');
+      return;
+    }
+    if (widget.usuario == null && contrasena.length < 8) {
+      setState(
+        () => _error = 'La contraseña debe tener al menos 8 caracteres.',
+      );
+      return;
+    }
+    setState(() {
+      _error = null;
+      _guardando = true;
+    });
+    final datos = <String, dynamic>{
+      'nombre': nombre,
+      'correo': correo,
+      'rol': _rol,
+    };
+    if (widget.usuario == null) {
+      datos['contrasena'] = contrasena;
+    } else {
+      datos['activo'] = _activo;
+    }
+    try {
+      await widget.alGuardar(datos);
+    } on ExcepcionApi catch (fallo) {
+      if (mounted) setState(() => _error = fallo.mensaje);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo guardar el usuario.');
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+}
+
+class FormularioPago extends StatefulWidget {
+  final Pedido pedido;
+  final Future<void> Function(Map<String, dynamic> datos) alPagar;
+  final ValueChanged<String>? alFallar;
+
+  const FormularioPago({
+    super.key,
+    required this.pedido,
+    required this.alPagar,
+    this.alFallar,
+  });
+
+  @override
+  State<FormularioPago> createState() => _FormularioPagoState();
+}
+
+class _FormularioPagoState extends State<FormularioPago> {
+  late String _metodoPago;
+  late final TextEditingController _referencia;
+  String? _error;
+  bool _guardando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _metodoPago = widget.pedido.metodoPagoPreferido == 'TRANSFERENCIA'
+        ? 'TRANSFERENCIA'
+        : 'EFECTIVO';
+    _referencia = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _referencia.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text('Pedido ${widget.pedido.folio} · ${widget.pedido.clienteNombre}'),
+        Text('Total a cobrar: ${widget.pedido.total.toStringAsFixed(2)}'),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _metodoPago,
+          decoration: const InputDecoration(labelText: 'Método de pago'),
+          items: const <DropdownMenuItem<String>>[
+            DropdownMenuItem<String>(
+              value: 'EFECTIVO',
+              child: Text('Efectivo'),
+            ),
+            DropdownMenuItem<String>(
+              value: 'TRANSFERENCIA',
+              child: Text('Transferencia'),
+            ),
+          ],
+          onChanged: _guardando
+              ? null
+              : (String? valor) {
+                  if (valor != null) setState(() => _metodoPago = valor);
+                },
+        ),
+        TextField(
+          controller: _referencia,
+          decoration: const InputDecoration(labelText: 'Referencia (opcional)'),
+          maxLength: 100,
+        ),
+        if (_error != null) _mensaje(_error!),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(
+            onPressed: _guardando ? null : _pagar,
+            child: const Text('Registrar pago'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _pagar() async {
+    final referencia = _referencia.text.trim();
+    if (referencia.length > 100) {
+      setState(() => _error = 'La referencia no puede superar 100 caracteres.');
+      return;
+    }
+    setState(() {
+      _error = null;
+      _guardando = true;
+    });
+    try {
+      await widget.alPagar(<String, dynamic>{
+        'metodoPago': _metodoPago,
+        'referencia': referencia,
+      });
+    } on ExcepcionApi catch (fallo) {
+      if (mounted) setState(() => _error = fallo.mensaje);
+      widget.alFallar?.call(fallo.mensaje);
+    } catch (_) {
+      const mensaje = 'No se pudo registrar el pago.';
+      if (mounted) setState(() => _error = mensaje);
+      widget.alFallar?.call(mensaje);
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+}
+
+class FormularioCancelacion extends StatefulWidget {
+  final Pedido pedido;
+  final Future<void> Function(Map<String, dynamic> datos) alCancelar;
+
+  const FormularioCancelacion({
+    super.key,
+    required this.pedido,
+    required this.alCancelar,
+  });
+
+  @override
+  State<FormularioCancelacion> createState() => _FormularioCancelacionState();
+}
+
+class _FormularioCancelacionState extends State<FormularioCancelacion> {
+  late final TextEditingController _motivo;
+  late final TextEditingController _observacion;
+  bool _requiereReembolso = false;
+  bool _reembolsoRegistrado = false;
+  String? _error;
+  bool _guardando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _motivo = TextEditingController();
+    _observacion = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _motivo.dispose();
+    _observacion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text('Pedido ${widget.pedido.folio} · ${widget.pedido.clienteNombre}'),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _motivo,
+          decoration: const InputDecoration(labelText: 'Motivo de cancelación'),
+          maxLength: 255,
+        ),
+        TextField(
+          controller: _observacion,
+          decoration: const InputDecoration(
+            labelText: 'Observación de reembolso (opcional)',
+          ),
+          maxLength: 255,
+        ),
+        SwitchListTile(
+          value: _requiereReembolso,
+          onChanged: _guardando
+              ? null
+              : (bool valor) => setState(() => _requiereReembolso = valor),
+          title: const Text('Requiere reembolso'),
+        ),
+        SwitchListTile(
+          value: _reembolsoRegistrado,
+          onChanged: _guardando
+              ? null
+              : (bool valor) => setState(() => _reembolsoRegistrado = valor),
+          title: const Text('Reembolso registrado manualmente'),
+        ),
+        if (_error != null) _mensaje(_error!),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(
+            onPressed: _guardando ? null : _cancelar,
+            child: const Text('Confirmar cancelación'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _cancelar() async {
+    final motivo = _motivo.text.trim();
+    final observacion = _observacion.text.trim();
+    if (motivo.isEmpty || motivo.length > 255) {
+      setState(() => _error = 'Escribe un motivo de hasta 255 caracteres.');
+      return;
+    }
+    if (observacion.length > 255) {
+      setState(
+        () => _error = 'La observación no puede superar 255 caracteres.',
+      );
+      return;
+    }
+    setState(() {
+      _error = null;
+      _guardando = true;
+    });
+    try {
+      await widget.alCancelar(<String, dynamic>{
+        'motivoCancelacion': motivo,
+        'requiereReembolso': _requiereReembolso,
+        'reembolsoManualRegistrado': _reembolsoRegistrado,
+        'observacionReembolso': observacion,
+      });
+    } on ExcepcionApi catch (fallo) {
+      if (mounted) setState(() => _error = fallo.mensaje);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo cancelar el pedido.');
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+}
+
+class FormularioCancelacionCliente extends StatefulWidget {
+  final Pedido pedido;
+  final Future<void> Function(Map<String, dynamic> datos) alCancelar;
+
+  const FormularioCancelacionCliente({
+    super.key,
+    required this.pedido,
+    required this.alCancelar,
+  });
+
+  @override
+  State<FormularioCancelacionCliente> createState() =>
+      _FormularioCancelacionClienteState();
+}
+
+class _FormularioCancelacionClienteState
+    extends State<FormularioCancelacionCliente> {
+  late final TextEditingController _motivo;
+  String? _error;
+  bool _guardando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _motivo = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _motivo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text('Pedido ${widget.pedido.folio}'),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _motivo,
+          decoration: const InputDecoration(labelText: 'Motivo de cancelación'),
+          maxLength: 255,
+        ),
+        if (_error != null) _mensaje(_error!),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(
+            onPressed: _guardando ? null : _cancelar,
+            child: const Text('Confirmar cancelación'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _cancelar() async {
+    final motivo = _motivo.text.trim();
+    if (motivo.isEmpty || motivo.length > 255) {
+      setState(() => _error = 'Escribe un motivo de hasta 255 caracteres.');
+      return;
+    }
+    setState(() {
+      _error = null;
+      _guardando = true;
+    });
+    try {
+      await widget.alCancelar(<String, dynamic>{'motivoCancelacion': motivo});
+    } on ExcepcionApi catch (fallo) {
+      if (mounted) setState(() => _error = fallo.mensaje);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo cancelar el pedido.');
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+}
+
+Widget _mensaje(String texto) {
+  return Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Text(
+      texto,
+      style: const TextStyle(color: TemaCafeteria.error, fontSize: 13),
+    ),
+  );
+}

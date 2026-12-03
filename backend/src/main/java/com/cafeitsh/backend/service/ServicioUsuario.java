@@ -5,8 +5,11 @@ import com.cafeitsh.backend.dto.SolicitudActualizacionUsuario;
 import com.cafeitsh.backend.dto.SolicitudCreacionUsuario;
 import com.cafeitsh.backend.entity.Usuario;
 import com.cafeitsh.backend.exception.ExcepcionNegocio;
+import com.cafeitsh.backend.repository.PagoRepository;
+import com.cafeitsh.backend.repository.PedidoRepository;
 import com.cafeitsh.backend.repository.UsuarioRepository;
 import java.util.List;
+import java.util.Set;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -19,12 +22,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ServicioUsuario {
 
+    private static final Set<String> CORREOS_PROTEGIDOS = Set.of(
+            "admin@cafeitsh.mx", "caja@cafeitsh.mx", "cocina@cafeitsh.mx",
+            "cliente@cafeitsh.mx");
+
     private final UsuarioRepository usuarios;
     private final PasswordEncoder codificador;
+    private final PedidoRepository pedidos;
+    private final PagoRepository pagos;
 
-    public ServicioUsuario(UsuarioRepository usuarios, PasswordEncoder codificador) {
+    public ServicioUsuario(UsuarioRepository usuarios, PasswordEncoder codificador,
+                           PedidoRepository pedidos, PagoRepository pagos) {
         this.usuarios = usuarios;
         this.codificador = codificador;
+        this.pedidos = pedidos;
+        this.pagos = pagos;
     }
 
     @Transactional(readOnly = true)
@@ -57,6 +69,10 @@ public class ServicioUsuario {
         if (usuarios.existsByCorreo(correo) && !correo.equals(usuario.getCorreo())) {
             throw new ExcepcionNegocio("El correo ya está registrado", 409);
         }
+        if (CORREOS_PROTEGIDOS.contains(usuario.getCorreo())
+                && !usuario.getCorreo().equals(correo)) {
+            throw new ExcepcionNegocio("No se puede cambiar el correo de una cuenta protegida", 403);
+        }
 
         // Un ADMIN no puede desactivarse a sí mismo: evitar quedar sin administradores.
         String correoActual = seguridadActual();
@@ -71,6 +87,24 @@ public class ServicioUsuario {
         usuario.setActivo(solicitud.activo());
 
         return aRespuesta(usuarios.save(usuario));
+    }
+
+    @Transactional
+    public void eliminar(Long id) {
+        Usuario usuario = obtener(id);
+        String correo = usuario.getCorreo();
+        if (CORREOS_PROTEGIDOS.contains(correo)) {
+            throw new ExcepcionNegocio("No se puede eliminar una cuenta protegida", 403);
+        }
+        if (correo.equals(seguridadActual())) {
+            throw new ExcepcionNegocio("No puedes eliminar tu propia cuenta de administrador", 403);
+        }
+        if (pedidos.existsByUsuario_Id(id) || pedidos.existsByCanceladoPor_Id(id)
+                || pagos.existsByRegistradoPor_Id(id)) {
+            throw new ExcepcionNegocio(
+                    "No se puede eliminar un usuario con pedidos o pagos registrados", 409);
+        }
+        usuarios.delete(usuario);
     }
 
     @Transactional(readOnly = true)

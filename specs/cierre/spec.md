@@ -2,7 +2,7 @@
 
 **Módulo:** cierre  
 **Sprint:** 5  
-**Estado:** aprobada (plan aprobado por el equipo; frontend en `localhost` por ahora)
+**Estado:** aprobada (plan aprobado por el equipo; frontend en `localhost` por ahora). Ampliada por `specs/010-limpieza-y-crud-eliminacion/spec.md`: el contrato documentado quedó en 40 endpoints con tres `DELETE` de ADMIN.
 
 ## 1. Objetivo
 

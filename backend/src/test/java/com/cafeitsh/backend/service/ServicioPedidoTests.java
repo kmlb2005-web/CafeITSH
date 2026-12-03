@@ -11,9 +11,12 @@ import com.cafeitsh.backend.dto.SolicitudCreacionPedido;
 import com.cafeitsh.backend.dto.SolicitudItemPedido;
 import com.cafeitsh.backend.entity.Categoria;
 import com.cafeitsh.backend.entity.EstadoPedido;
+import com.cafeitsh.backend.entity.MetodoPago;
+import com.cafeitsh.backend.entity.Pago;
 import com.cafeitsh.backend.entity.Pedido;
 import com.cafeitsh.backend.entity.Producto;
 import com.cafeitsh.backend.entity.Rol;
+import com.cafeitsh.backend.entity.TipoPedido;
 import com.cafeitsh.backend.entity.Usuario;
 import com.cafeitsh.backend.exception.ExcepcionNegocio;
 import com.cafeitsh.backend.repository.PagoRepository;
@@ -52,12 +55,16 @@ class ServicioPedidoTests {
     @Mock
     private PagoRepository repositorioPagos;
 
+    @Mock
+    private ServicioMenuDelDia servicioMenuDelDia;
+
     private ServicioPedido servicio;
 
     @BeforeEach
     void configurar() {
         servicio = new ServicioPedido(repositorioPedidos, repositorioProductos,
-                repositorioUsuarios, repositorioPagos, "08:00", "20:00", 15, 15);
+                repositorioUsuarios, repositorioPagos, servicioMenuDelDia,
+                "08:00", "20:00", 15, 15);
     }
 
     @Test
@@ -170,7 +177,8 @@ class ServicioPedidoTests {
         LocalDateTime ahora = LocalDateTime.of(2026, 11, 20, 11, 0);
         LocalDateTime entrega = LocalDateTime.of(2026, 11, 20, 11, 20);
         ServicioPedido servicioControlado = new ServicioPedido(repositorioPedidos,
-                repositorioProductos, repositorioUsuarios, repositorioPagos, "08:00", "20:00", 15, 15) {
+                repositorioProductos, repositorioUsuarios, repositorioPagos, servicioMenuDelDia,
+                "08:00", "20:00", 15, 15) {
             @Override
             LocalDateTime ahoraMexico() {
                 return ahora;
@@ -183,6 +191,8 @@ class ServicioPedidoTests {
 
         when(repositorioUsuarios.findByCorreo("cliente@correo.mx")).thenReturn(Optional.of(cliente));
         when(repositorioProductos.findById(3L)).thenReturn(Optional.of(producto));
+        when(servicioMenuDelDia.precioVigente(producto, entrega.toLocalDate()))
+                .thenReturn(producto.getPrecio());
         when(repositorioPedidos.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
 
         SolicitudCreacionPedido solicitud = new SolicitudCreacionPedido(
@@ -316,9 +326,103 @@ class ServicioPedidoTests {
                 .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp()).isEqualTo(404));
     }
 
+    @Test
+    void crearUsaPrecioDelMenuDelDiaCuandoEstaPublicado() {
+        LocalDateTime entrega = LocalDateTime.of(2026, 11, 20, 11, 20);
+        ServicioPedido servicioControlado = servicioConAhora(LocalDateTime.of(2026, 11, 20, 11, 0));
+        prepararCliente();
+        Producto producto = producto(3L, "Café", new BigDecimal("25.00"), true, categoriaActiva());
+        when(repositorioProductos.findById(3L)).thenReturn(Optional.of(producto));
+        when(servicioMenuDelDia.precioVigente(producto, entrega.toLocalDate()))
+                .thenReturn(new BigDecimal("30.00"));
+        when(repositorioPedidos.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        RespuestaPedido respuesta = servicioControlado.crear(new SolicitudCreacionPedido(
+                entrega, null, List.of(new SolicitudItemPedido(3L, 2))), "cliente@correo.mx");
+
+        assertThat(respuesta.items().get(0).precioUnitario()).isEqualByComparingTo("30.00");
+        assertThat(respuesta.total()).isEqualByComparingTo("60.00");
+    }
+
+    @Test
+    void pagoSimuladoCambiaEstadoYRegistraPago() {
+        Usuario cliente = usuario(5L, "cliente@correo.mx", Rol.CLIENTE);
+        Pedido pedido = pedidoEnEstado(22L, cliente, EstadoPedido.PENDIENTE, TipoPedido.ANTICIPADO);
+        when(repositorioUsuarios.findByCorreo("cliente@correo.mx")).thenReturn(Optional.of(cliente));
+        when(repositorioPedidos.findByIdParaActualizar(22L)).thenReturn(Optional.of(pedido));
+        when(repositorioPedidos.save(pedido)).thenAnswer(inv -> inv.getArgument(0));
+
+        RespuestaPedido respuesta = servicio.pagarSimulado(22L, "cliente@correo.mx");
+
+        assertThat(respuesta.estado()).isEqualTo(EstadoPedido.PAGADO);
+        ArgumentCaptor<Pago> captor = ArgumentCaptor.forClass(Pago.class);
+        verify(repositorioPagos).save(captor.capture());
+        assertThat(captor.getValue().getMetodoPago()).isEqualTo(MetodoPago.SIMULADO);
+        assertThat(captor.getValue().getRegistradoPor()).isEqualTo(cliente);
+        assertThat(captor.getValue().getMonto()).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    void pagoSimuladoDePedidoAjenoDevuelve403() {
+        Usuario cliente = usuario(5L, "cliente@correo.mx", Rol.CLIENTE);
+        Usuario otro = usuario(8L, "otro@correo.mx", Rol.CLIENTE);
+        Pedido pedido = pedidoEnEstado(22L, otro, EstadoPedido.PENDIENTE, TipoPedido.ANTICIPADO);
+        when(repositorioUsuarios.findByCorreo("cliente@correo.mx")).thenReturn(Optional.of(cliente));
+        when(repositorioPedidos.findByIdParaActualizar(22L)).thenReturn(Optional.of(pedido));
+
+        assertThatThrownBy(() -> servicio.pagarSimulado(22L, "cliente@correo.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp()).isEqualTo(403));
+    }
+
+    @Test
+    void pagoSimuladoDePedidoDeMostradorDevuelve403() {
+        Usuario cliente = usuario(5L, "cliente@correo.mx", Rol.CLIENTE);
+        Pedido pedido = pedidoEnEstado(22L, cliente, EstadoPedido.PAGADO, TipoPedido.MOSTRADOR);
+        when(repositorioUsuarios.findByCorreo("cliente@correo.mx")).thenReturn(Optional.of(cliente));
+        when(repositorioPedidos.findByIdParaActualizar(22L)).thenReturn(Optional.of(pedido));
+
+        assertThatThrownBy(() -> servicio.pagarSimulado(22L, "cliente@correo.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp()).isEqualTo(403));
+    }
+
+    @Test
+    void pagoSimuladoEnPedidoYaPagadoDevuelve409() {
+        Usuario cliente = usuario(5L, "cliente@correo.mx", Rol.CLIENTE);
+        Pedido pedido = pedidoEnEstado(22L, cliente, EstadoPedido.PAGADO, TipoPedido.ANTICIPADO);
+        when(repositorioUsuarios.findByCorreo("cliente@correo.mx")).thenReturn(Optional.of(cliente));
+        when(repositorioPedidos.findByIdParaActualizar(22L)).thenReturn(Optional.of(pedido));
+
+        assertThatThrownBy(() -> servicio.pagarSimulado(22L, "cliente@correo.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp()).isEqualTo(409));
+    }
+
+    @Test
+    void clienteNoPuedeSolicitarPedidosArchivados() {
+        prepararCliente();
+
+        assertThatThrownBy(() -> servicio.listar("cliente@correo.mx", true))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp()).isEqualTo(403));
+    }
+
+    @Test
+    void administradorPuedeListarPedidosArchivados() {
+        Usuario admin = usuario(1L, "admin@correo.mx", Rol.ADMIN);
+        when(repositorioUsuarios.findByCorreo("admin@correo.mx")).thenReturn(Optional.of(admin));
+        when(repositorioPedidos.buscarTodosConDetallePorArchivado(true)).thenReturn(List.of());
+
+        servicio.listar("admin@correo.mx", true);
+
+        verify(repositorioPedidos).buscarTodosConDetallePorArchivado(true);
+    }
+
     private ServicioPedido servicioConAhora(LocalDateTime ahora) {
         return new ServicioPedido(repositorioPedidos, repositorioProductos,
-                repositorioUsuarios, repositorioPagos, "08:00", "20:00", 15, 15) {
+                repositorioUsuarios, repositorioPagos, servicioMenuDelDia,
+                "08:00", "20:00", 15, 15) {
             @Override
             LocalDateTime ahoraMexico() {
                 return ahora;
@@ -357,5 +461,16 @@ class ServicioPedidoTests {
         producto.setCategoria(categoria);
         ReflectionTestUtils.setField(producto, "id", id);
         return producto;
+    }
+
+    private Pedido pedidoEnEstado(Long id, Usuario usuario, EstadoPedido estado, TipoPedido tipo) {
+        Pedido pedido = new Pedido();
+        ReflectionTestUtils.setField(pedido, "id", id);
+        pedido.setUsuario(usuario);
+        pedido.setEstado(estado);
+        pedido.setTipo(tipo);
+        pedido.setTotal(new BigDecimal("25.00"));
+        pedido.setFechaHoraEntrega(LocalDateTime.of(2026, 11, 20, 12, 0));
+        return pedido;
     }
 }

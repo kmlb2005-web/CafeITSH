@@ -94,6 +94,22 @@ class ControladorMenuTests {
     }
 
     @Test
+    void menuPublicoFiltraPorNombre() throws Exception {
+        String token = tokenAdmin();
+        String categoriaId = crearCategoria(token, "Filtro nombre " + SUFIJO);
+        crearProducto(token, categoriaId, "Café filtrable " + SUFIJO, "22.00");
+
+        mockMvc.perform(get("/api/menu/productos").param("nombre", "filtrable " + SUFIJO))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].nombre").value("Café filtrable " + SUFIJO));
+
+        mockMvc.perform(get("/api/menu/productos").param("nombre", "sin-coincidencia-" + SUFIJO))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void filtroPorCategoriaInexistenteNoEsErrorPeroValorNoNumericoSi() throws Exception {
         mockMvc.perform(get("/api/menu/productos").param("categoria", "abc"))
                 .andExpect(status().isBadRequest())

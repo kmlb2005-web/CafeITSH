@@ -2,7 +2,7 @@
 
 **Módulo:** caja  
 **Sprint:** 3  
-**Estado:** aprobada
+**Estado:** aprobada; ampliada por `specs/009-operacion-por-rol/spec.md`, que prevalece donde haya contradicción
 
 ## 1. Objetivo
 

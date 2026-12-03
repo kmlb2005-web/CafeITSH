@@ -82,12 +82,23 @@ public class ServicioCategoria {
         return aRespuesta(categorias.save(categoria));
     }
 
+    @Transactional
+    public void eliminar(Long id) {
+        Categoria categoria = obtener(id);
+        if (productos.existsByCategoriaId(id)) {
+            throw new ExcepcionNegocio(
+                    "No se puede eliminar una categoría con productos; elimina los productos primero",
+                    409);
+        }
+        categorias.delete(categoria);
+    }
+
     /**
      * Evita productos huérfanos visibles: primero se desactivan o migran
      * los productos de la categoría.
      */
     private void validarSinProductosDisponibles(Long categoriaId) {
-        if (productos.existsByCategoriaIdAndDisponibleTrue(categoriaId)) {
+        if (productos.existsByCategoriaIdAndDisponibleTrueAndActivoTrue(categoriaId)) {
             throw new ExcepcionNegocio(
                     "No se puede desactivar una categoría con productos disponibles; "
                             + "desactívalos o muévelos a otra categoría primero", 400);

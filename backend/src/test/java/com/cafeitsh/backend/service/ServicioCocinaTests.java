@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.cafeitsh.backend.dto.RespuestaPedido;
@@ -58,17 +59,14 @@ class ServicioCocinaTests {
     }
 
     @Test
-    void adminTambienListaPedidosPendientes() {
+    void adminNoPuedeListarPedidosPendientes() {
         Usuario admin = usuario(1L, "admin@cafeitsh.mx", Rol.ADMIN);
-        Pedido pedido = pedido(11L, EstadoPedido.PAGADO);
-        RespuestaPedido respuesta = respuesta(11L, EstadoPedido.PAGADO);
         when(repositorioUsuarios.findByCorreo("admin@cafeitsh.mx")).thenReturn(Optional.of(admin));
-        when(repositorioPedidos.buscarPendientesPreparacion()).thenReturn(List.of(pedido));
-        when(servicioPedido.aRespuesta(pedido)).thenReturn(respuesta);
 
-        List<RespuestaPedido> pendientes = servicio.listarPendientes("admin@cafeitsh.mx");
-
-        assertThat(pendientes).containsExactly(respuesta);
+        assertThatThrownBy(() -> servicio.listarPendientes("admin@cafeitsh.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(e -> assertThat(((ExcepcionNegocio) e).getEstadoHttp()).isEqualTo(403));
+        verify(repositorioPedidos, never()).buscarPendientesPreparacion();
     }
 
     @Test
@@ -98,17 +96,36 @@ class ServicioCocinaTests {
     }
 
     @Test
-    void adminMarcaListoDesdeEnPreparacion() {
+    void adminNoPuedeIniciarPreparacion() {
         Usuario admin = usuario(1L, "admin@cafeitsh.mx", Rol.ADMIN);
-        Pedido pedido = pedido(10L, EstadoPedido.EN_PREPARACION);
         when(repositorioUsuarios.findByCorreo("admin@cafeitsh.mx")).thenReturn(Optional.of(admin));
-        when(repositorioPedidos.findByIdParaActualizar(10L)).thenReturn(Optional.of(pedido));
-        when(repositorioPedidos.save(pedido)).thenReturn(pedido);
-        when(servicioPedido.aRespuesta(pedido)).thenReturn(null);
 
-        servicio.marcarListo(10L, "admin@cafeitsh.mx");
+        assertThatThrownBy(() -> servicio.iniciarPreparacion(10L, "admin@cafeitsh.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(e -> assertThat(((ExcepcionNegocio) e).getEstadoHttp()).isEqualTo(403));
+        verifyNoInteractions(repositorioPedidos);
+    }
 
-        assertThat(pedido.getEstado()).isEqualTo(EstadoPedido.LISTO);
+    @Test
+    void adminNoPuedeMarcarListo() {
+        Usuario admin = usuario(1L, "admin@cafeitsh.mx", Rol.ADMIN);
+        when(repositorioUsuarios.findByCorreo("admin@cafeitsh.mx")).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> servicio.marcarListo(10L, "admin@cafeitsh.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(e -> assertThat(((ExcepcionNegocio) e).getEstadoHttp()).isEqualTo(403));
+        verifyNoInteractions(repositorioPedidos);
+    }
+
+    @Test
+    void adminNoPuedeMarcarEntregado() {
+        Usuario admin = usuario(1L, "admin@cafeitsh.mx", Rol.ADMIN);
+        when(repositorioUsuarios.findByCorreo("admin@cafeitsh.mx")).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> servicio.marcarEntregado(10L, "admin@cafeitsh.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(e -> assertThat(((ExcepcionNegocio) e).getEstadoHttp()).isEqualTo(403));
+        verifyNoInteractions(repositorioPedidos);
     }
 
     @Test
@@ -182,7 +199,8 @@ class ServicioCocinaTests {
     }
 
     private RespuestaPedido respuesta(Long id, EstadoPedido estado) {
-        return new RespuestaPedido(id, estado, LocalDateTime.of(2026, 11, 24, 14, 0),
-                null, new BigDecimal("50.00"), null, List.of(), null, null, null);
+        return new RespuestaPedido(id, estado, null, LocalDateTime.of(2026, 11, 24, 14, 0),
+                null, new BigDecimal("50.00"), null, "Usuario", List.of(), null, null, false,
+                null, null);
     }
 }

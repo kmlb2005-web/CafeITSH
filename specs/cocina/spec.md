@@ -4,6 +4,8 @@
 **Sprint:** 4  
 **Estado:** aprobada
 
+**Prevalencia:** `specs/009-operacion-por-rol/spec.md` prevalece donde contradiga esta especificación; en particular, ADMIN ya no ejecuta transiciones ni entregas (decisión del 29/11/2026). `specs/010-limpieza-y-crud-eliminacion/spec.md` prevalece en el texto `Terminado` del botón de `EN_PREPARACION → LISTO`, sin crear un estado nuevo.
+
 ## 1. Objetivo
 
 Implementar la vista de pedidos pendientes de preparación y las transiciones de cocina y entrega: `PAGADO -> EN_PREPARACION -> LISTO -> ENTREGADO`, sin saltos de estado, con autorización verificada en el backend.

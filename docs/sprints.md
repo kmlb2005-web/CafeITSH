@@ -1,7 +1,7 @@
 # Plan: Backend cafeITSH — por sprints
 
 > Plan original acordado con el equipo. Reproducido tal cual fue aprobado.
-> **Estado (25/11/2026):** Sprints 0, 1, 2, 3 y 4 completados y verificados; Sprint 5 pendiente — detalle en `docs/bitacora-desarrollo.md`.
+> **Estado (30/11/2026):** Sprints 0 a 6 completados y verificados; ampliaciones 009 y 010 implementadas y verificadas localmente. La 009 dejó a ADMIN solo administrar; la 010 agregó limpieza física controlada, eliminación ADMIN y el texto `Terminado` de cocina. Detalle en `docs/bitacora-desarrollo.md`. `specs/009-operacion-por-rol/spec.md` prevalece donde contradiga a specs anteriores; `specs/010-limpieza-y-crud-eliminacion/spec.md` prevalece en borrado físico controlado, eliminación ADMIN y texto `Terminado` de cocina.
 
 **Regla de ritmo:** cada módulo = un sprint. Al terminar un sprint entrego reporte + documentación, y **espero tu autorización explícita** antes de tocar el siguiente. Sin autorización, no avanzo.
 
@@ -80,7 +80,7 @@ verde y `mvnw.cmd package` BUILD SUCCESS contra MySQL real (Docker, puerto 3307)
   - Solo consulta: sin notificaciones automáticas al cliente en este sprint.
 - **Criterio de cierre:** `mvnw.cmd test` (99 pruebas) y `mvnw.cmd package` en verde, bitácora actualizada.
 
-## Sprint 5 — Cierre 🔧 implementado, pendiente de verificación con MySQL
+## Sprint 5 — Cierre ✅ verificado con MySQL
 
 Suite verde completa + `docs/endpoints-api.md` (documentación de endpoints para el frontend) → recién ahí pasamos a ver el frontend.
 
@@ -88,7 +88,66 @@ Suite verde completa + `docs/endpoints-api.md` (documentación de endpoints para
 - **Depende de:** Sprints 2, 3 y 4.
 - **Preguntas abiertas:** si se añaden funcionalidades transversales (estadísticas, reportes) decidir si entran aquí o en un sprint extra.
 - **Regla de arranque:** no se implementa sin spec aprobada y autorización explícita; el frontend se abordará después con su propia spec.
-- **Implementado (27/11/2026, spec en `specs/cierre/spec.md`):** `docs/endpoints-api.md` con los 27 endpoints; CORS configurable con `cafeitsh.cors.origenes-permitidos` (por defecto solo `localhost`, el frontend aún no tiene dominio); `ConfiguracionCorsTests`. Falta ejecutar `mvnw.cmd test` y `mvnw.cmd package` con MySQL arriba.
+- **Implementado (27/11/2026, spec en `specs/cierre/spec.md`):** `docs/endpoints-api.md` con los 27 endpoints; CORS configurable con `cafeitsh.cors.origenes-permitidos` (por defecto solo `localhost`, el frontend aún no tiene dominio); `ConfiguracionCorsTests`.
+- **Verificado (28/11/2026):** `mvnw.cmd test` → 102 pruebas en verde; `mvnw.cmd package` → `BUILD SUCCESS`.
+
+## Sprint 6 — Frontend móvil ✅ implementado y verificado (sin commit)
+
+- **Objetivo:** crear la app Flutter con las diez pantallas de la guía compartida, consumiendo la API real del backend.
+- **Spec asociada:** `specs/frontend/spec.md` (aprobada el 27/11/2026).
+- **Decisiones aprobadas:** JWT propio (sin Keycloak), pago en caja (sin tarjeta) y funciones no soportadas deshabilitadas en la interfaz.
+- **Restricciones:** sin dependencias nuevas, sin cambios en backend, base de datos ni migraciones; token solo en memoria.
+- **Verificación ejecutada (27/11/2026):** `flutter pub get`, `dart format .`, `flutter analyze` (`No issues found!`), `flutter test` (10 pruebas en verde) y `flutter run -d chrome --web-port 5173` (arranque correcto).
+- **Verificación completada (28/11/2026):** `dart format .` (42 archivos), `flutter analyze` (`No issues found!`) y `flutter test` (13 pruebas en verde). Login verificado contra el backend para ADMIN, CAJA, COCINA y CLIENTE.
+- **Rediseño visual (28/11/2026):** spec aprobada en `specs/007-ui-redesign/spec.md` y sistema visual en `docs/DESIGN.md`. Se aplicó la paleta `#0B1F44`, `#FF7A1A`, `#FFFFFF`, `#F6F8FC`, `#7A859A` y `#FDF0E5` en las diez pantallas del cliente; se añadieron navegación inferior móvil, navegación lateral desde 900 px y paneles diferenciados para ADMIN, CAJA y COCINA. Pago simulado solo visual; se conservan `EFECTIVO_EN_CAJA` y la anticipación de 15 minutos.
+- **Verificación del rediseño (28/11/2026):** `dart format .` (49 archivos, sin cambios pendientes), `flutter analyze` (`No issues found!`), `flutter test` (17 pruebas en verde) y `flutter build web` (`√ Built build/web`). `flutter run -d chrome --web-port 5173` respondió HTTP 200 en `http://localhost:5173`.
+- **Panels de roles en modo lectura (28/11/2026):** ampliación aprobada de `specs/007-ui-redesign/spec.md` y `docs/DESIGN.md`. ADMIN consulta categorías, productos y usuarios reales; CAJA consulta corte y entregas; COCINA consulta pedidos `PAGADO` con indicador visual de retraso. `Menú del día`, alta/edición, pago, cancelación, buscador y transiciones permanecen deshabilitados. Se corrigió el logout real (`Sesion.cerrar()`) y se ocultó “Repetir pedido” para roles operativos. Sin cambios en backend, DB, migraciones ni reglas de negocio.
+- **Verificación de los paneles lectura (28/11/2026):** `dart format .` (61 archivos, 4 cambiados en la pasada final), `flutter analyze` (`No issues found!`), `flutter test` (23 pruebas en verde), `flutter build web` (`√ Built build/web`) y HTTP 200 en `http://localhost:5173` tras reiniciar el servidor Flutter web.
+- **Pendiente del rediseño:** revisión visual humana contra la imagen proporcionada, que no pudo ser leída por el modelo; verificación end-to-end manual de los paneles contra el backend con MySQL arriba; sin commit ni push.
+
+## Funcionalidad operativa por rol (28/11/2026) ✅ implementada y verificada (sin commit)
+
+- **Objetivo:** sustituir los paneles de solo lectura y los textos “No disponible” por operaciones reales de ADMIN, CAJA, COCINA y CLIENTE.
+- **Spec asociada:** `specs/008-funcionalidad-por-rol/spec.md` (aprobada el 28/11/2026); actualiza `specs/007-ui-redesign/spec.md` y `docs/DESIGN.md`.
+- **Rama de trabajo:** `sprint-6-frontend`; sin commit ni push.
+- **Archivos creados:** `frontend/lib/core/red/operaciones.dart`, `frontend/lib/ui/widgets/formularios_operativos.dart`.
+- **Archivos modificados:** repositorios de administración, caja, cocina y pedidos; pantallas de administración, caja, cocina, entregas, mis pedidos, inicio, bienvenida, carrito, detalle de producto, estado de pedido, pago y recogida, pedido listo, perfil, avisos, experiencia por rol y navegación principal; `main.dart`; pruebas de UI; `docs/endpoints-api.md`, `docs/DESIGN.md`, `specs/007-ui-redesign/spec.md` y esta bitácora.
+- **Cambios:** ADMIN crea, edita y desactiva categorías, productos y usuarios; CAJA registra pagos y cancelaciones, consulta el corte y marca entregas; COCINA ejecuta `PAGADO → EN_PREPARACION → LISTO → ENTREGADO` sin saltos; CLIENTE cancela su pedido `PENDIENTE` y conserva repetir pedido entregado. Se retiraron menú del día, búsqueda, QR, avisos de la navegación, tarjeta guardada, transferencia del cliente, acceso institucional, promociones, IVA y filas deshabilitadas.
+- **Endpoints consumidos:** `GET`/`POST`/`PUT` de `/api/categorias`, `/api/productos` y `/api/usuarios`; `GET /api/pedidos`; `POST /api/pedidos/{id}/pago`; `POST /api/pedidos/{id}/cancelar`; `GET /api/caja/corte`; `POST /api/pedidos/{id}/entregado`; `GET /api/cocina/pedidos`; `POST /api/pedidos/{id}/en-preparacion`; `POST /api/pedidos/{id}/listo`.
+- **Migraciones y backend:** ningún cambio; contratos, roles, estados, transiciones y JWT intactos.
+- **Verificación ejecutada (28/11/2026):** `dart format .` (63 archivos, 11 cambiados), `flutter analyze` (`No issues found!`), `flutter test` (29 pruebas en verde), `flutter build web` (`√ Built build/web`) y HTTP 200 en `http://localhost:5173`.
+- **Pendientes:** revisión visual humana contra la imagen original; verificación end-to-end manual con MySQL y los cuatro usuarios; commit y push no autorizados.
+
+---
+
+## Ampliación 009 — Operación completa por rol (28–29/11/2026) ✅ implementada y verificada (sin commit)
+
+- **Objetivo:** completar la operación real por rol, eliminar acciones ajenas al rol, reintroducir los avisos locales y dejar los datos existentes sin incoherencia mediante borrado lógico.
+- **Spec asociada:** `specs/009-operacion-por-rol/spec.md`, aprobada el 28/11/2026; prevalece sobre 007/008 y specs anteriores donde contradiga.
+- **Decisión del usuario (29/11/2026):** **ADMIN solo administra** catálogos, cuentas CAJA/COCINA, menú del día, resumen y pedidos archivados. ADMIN no cobra, no cancela y no ejecuta transiciones ni entregas.
+- **Rama de trabajo:** `sprint-6-frontend`; sin commit ni push.
+- **Migración nueva:** `backend/src/main/resources/db/migraciones/V5__ampliar_operacion_por_rol.sql`. Agrega `pedidos.tipo`, `pedidos.cliente_nombre_mostrador` y `pedidos.archivado`; `productos.activo` y `productos.especial`; crea `menu_del_dia` y `menu_del_dia_producto`; marca pedidos archivados y desactiva productos/categorías existentes. Sin `DELETE`, `DROP` ni `TRUNCATE`. **No se registró copia de seguridad previa**: debe hacerse antes de aplicarla en un entorno real; en local Flyway la aplicó durante las pruebas.
+- **Reglas y contratos nuevos:** anticipación mínima de **10 minutos** (horario 08:00–20:00 y margen de cierre 15 sin cambios); pago simulado del cliente (`Pago SIMULADO`, `PENDIENTE → PAGADO`, visible en cocina y en el desglose `SIMULADO` del corte); pedido de mostrador de CAJA ya `PAGADO` con `EFECTIVO`, hora inmediata y sin anticipación; búsqueda `GET /api/menu/productos?categoria=&nombre=` y `GET /api/productos?nombre=`; menú del día `POST /api/menu/dia`, `/publicar`, `/productos`, `PUT /productos/{productoId}`, `GET /api/menu/dia?fecha=`, `GET /api/menu/dia/{id}/productos`; administración `GET /api/administracion/resumen` y `GET /api/administracion/pedidos?archivado=true|false`.
+- **Verificación backend (agente):** `mvnw.cmd test` → **154 pruebas en verde**; `mvnw.cmd package` → **BUILD SUCCESS** contra MySQL real. **37 endpoints** documentados en `docs/endpoints-api.md`.
+- **Verificación frontend (agente):** `dart format .`, `flutter analyze` (sin issues), `flutter test` (**41 pruebas**), `flutter build web` (OK) y HTTP 200 en `:5173`. Diez pantallas del cliente y operaciones por rol según la spec 009.
+- **Sin cambios ajenos:** sin dependencias nuevas, sin secretos, sin commit ni push.
+- **Verificación E2E (autorizada por el usuario):** backend en `:8081` con MySQL local, cuatro usuarios de prueba y 56 chequeos sin fallos; sin borrado de datos ni volúmenes.
+- **Pendientes:** revisión visual humana, copia de seguridad documentada antes de aplicar V5 en entorno real y commit/push autorizados.
+
+---
+
+## Ampliación 010 — Limpieza y CRUD de eliminación (29–30/11/2026) ✅ implementada y verificada (sin commit)
+
+- **Objetivo:** aplicar la spec `specs/010-limpieza-y-crud-eliminacion/spec.md`: borrado físico controlado de datos de prueba, eliminación ADMIN de catálogos y usuarios, y texto `Terminado` en cocina sin crear un estado nuevo.
+- **Decisión del usuario (29/11/2026):** autorizó el borrado físico real conservando `admin@cafeitsh.mx`, `caja@cafeitsh.mx`, `cocina@cafeitsh.mx` y `cliente@cafeitsh.mx`. Sin cambios de arquitectura, dependencias, estados, migraciones ni autenticación.
+- **Respaldo y limpieza:** copia previa en `C:\Users\frida\AppData\Local\Temp\opencode\cafeitsh_db_antes_limpieza_20261129.sql` (rehecha con `--no-tablespaces`); limpieza en transacción y verificación final `LIMPIEZA_FINAL=OK`: 4 usuarios protegidos y 0 en el resto de tablas. Sin `DROP`, `TRUNCATE` ni borrado de volúmenes Docker.
+- **Backend:** `DELETE /api/categorias/{id}`, `DELETE /api/productos/{id}` y `DELETE /api/usuarios/{id}` con 204, 403/404/409 según rol, dependencias, cuenta protegida o autoborrado. Sin nuevas migraciones. El contrato quedó en **40 endpoints**.
+- **Frontend:** botones `Eliminar` con confirmación en administración, ocultos para las cuatro cuentas protegidas; texto `Terminado` para `EN_PREPARACION → LISTO`. Sin pantallas ni estados nuevos.
+- **Verificación backend (agente):** `mvnw.cmd test` → **170 pruebas en verde**; `mvnw.cmd package` → **BUILD SUCCESS** contra MySQL real.
+- **Verificación frontend (agente):** `dart format .`, `flutter analyze` (sin issues), `flutter test` (**44 pruebas**), `flutter build web` (OK) y HTTP 200 en `:5173`.
+- **Verificación E2E (autorizada por el usuario):** backend real en `:8081` con **20 chequeos sin fallos**: permisos por rol, dependencias, cuentas protegidas, autoborrado, inexistentes, mostrador y `Terminado → LISTO → Marcar entregado`.
+- **Sin cambios ajenos:** sin dependencias nuevas, sin secretos, sin commit ni push.
+- **Pendientes:** revisión visual humana y commit/push autorizados.
 
 ---
 

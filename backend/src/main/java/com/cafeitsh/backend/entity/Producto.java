@@ -41,6 +41,12 @@ public class Producto {
     private BigDecimal precio;
 
     @Column(nullable = false)
+    private boolean activo = true;
+
+    @Column(nullable = false)
+    private boolean especial = false;
+
+    @Column(nullable = false)
     private boolean disponible = true;
 
     @Column(name = "creado_en", nullable = false, updatable = false)
@@ -93,6 +99,22 @@ public class Producto {
 
     public void setPrecio(BigDecimal precio) {
         this.precio = precio;
+    }
+
+    public boolean isActivo() {
+        return activo;
+    }
+
+    public void setActivo(boolean activo) {
+        this.activo = activo;
+    }
+
+    public boolean isEspecial() {
+        return especial;
+    }
+
+    public void setEspecial(boolean especial) {
+        this.especial = especial;
     }
 
     public boolean isDisponible() {

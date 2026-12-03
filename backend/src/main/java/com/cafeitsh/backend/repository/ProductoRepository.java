@@ -18,7 +18,7 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     @Query("""
             SELECT p FROM Producto p
             JOIN FETCH p.categoria c
-            WHERE p.disponible = true AND c.activa = true
+            WHERE p.disponible = true AND p.activo = true AND c.activa = true
             ORDER BY c.nombre, p.nombre
             """)
     List<Producto> buscarMenuPublico();
@@ -27,11 +27,46 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     @Query("""
             SELECT p FROM Producto p
             JOIN FETCH p.categoria c
-            WHERE p.disponible = true AND c.activa = true AND c.id = :categoriaId
+            WHERE p.disponible = true AND p.activo = true AND c.activa = true AND c.id = :categoriaId
             ORDER BY p.nombre
             """)
     List<Producto> buscarMenuPublicoPorCategoria(@Param("categoriaId") Long categoriaId);
 
-    /** Regla de negocio: categoría con productos disponibles no se desactiva. */
-    boolean existsByCategoriaIdAndDisponibleTrue(Long categoriaId);
+    @Query("""
+            SELECT p FROM Producto p
+            JOIN FETCH p.categoria c
+            WHERE p.disponible = true AND p.activo = true AND c.activa = true
+              AND LOWER(p.nombre) LIKE :nombre
+            ORDER BY c.nombre, p.nombre
+            """)
+    List<Producto> buscarMenuPublicoPorNombre(@Param("nombre") String nombre);
+
+    @Query("""
+            SELECT p FROM Producto p
+            JOIN FETCH p.categoria c
+            WHERE p.disponible = true AND p.activo = true AND c.activa = true
+              AND c.id = :categoriaId AND LOWER(p.nombre) LIKE :nombre
+            ORDER BY p.nombre
+            """)
+    List<Producto> buscarMenuPublicoPorCategoriaYNombre(@Param("categoriaId") Long categoriaId,
+                                                        @Param("nombre") String nombre);
+
+    @Query("""
+            SELECT p FROM Producto p
+            JOIN FETCH p.categoria c
+            WHERE LOWER(p.nombre) LIKE :nombre
+            ORDER BY p.nombre
+            """)
+    List<Producto> buscarPorNombre(@Param("nombre") String nombre);
+
+    /** Regla de negocio: categoría con productos activos y disponibles no se desactiva. */
+    boolean existsByCategoriaIdAndDisponibleTrueAndActivoTrue(Long categoriaId);
+
+    boolean existsByCategoriaId(Long categoriaId);
+
+    @Query("SELECT COUNT(i) > 0 FROM PedidoItem i WHERE i.producto.id = :productoId")
+    boolean existeEnPedidos(@Param("productoId") Long productoId);
+
+    @Query("SELECT COUNT(m) > 0 FROM MenuDelDiaProducto m WHERE m.producto.id = :productoId")
+    boolean existeEnMenuDelDia(@Param("productoId") Long productoId);
 }

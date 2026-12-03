@@ -31,7 +31,7 @@ jwt:
 cafeitsh:
   horario-apertura: "08:00"
   horario-cierre: "20:00"
-  tiempo-preparacion-minutos: 15
+  tiempo-preparacion-minutos: 10
   margen-cierre-minutos: 15
   # CORS ? ver specs/cierre/spec.md. Lista separada por comas; sustituir por el
   # dominio real del frontend al desplegar (nunca usar "*").

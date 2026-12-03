@@ -81,7 +81,7 @@ class ServicioCategoriaTests {
     void desactivarCategoriaConProductosDisponiblesDevuelve400() {
         Categoria categoria = categoriaExistente("Bebidas", true);
         when(repositorioCategorias.findById(1L)).thenReturn(Optional.of(categoria));
-        when(repositorioProductos.existsByCategoriaIdAndDisponibleTrue(1L)).thenReturn(true);
+        when(repositorioProductos.existsByCategoriaIdAndDisponibleTrueAndActivoTrue(1L)).thenReturn(true);
 
         assertThatThrownBy(() -> servicio.desactivar(1L))
                 .isInstanceOf(ExcepcionNegocio.class)
@@ -98,7 +98,7 @@ class ServicioCategoriaTests {
     void desactivarCategoriaSinProductosDisponiblesSeDesactiva() {
         Categoria categoria = categoriaExistente("Bebidas", true);
         when(repositorioCategorias.findById(1L)).thenReturn(Optional.of(categoria));
-        when(repositorioProductos.existsByCategoriaIdAndDisponibleTrue(1L)).thenReturn(false);
+        when(repositorioProductos.existsByCategoriaIdAndDisponibleTrueAndActivoTrue(1L)).thenReturn(false);
         when(repositorioCategorias.save(any(Categoria.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -117,7 +117,7 @@ class ServicioCategoriaTests {
 
         assertThat(respuesta.activa()).isFalse();
         verify(repositorioCategorias, never()).save(any());
-        verify(repositorioProductos, never()).existsByCategoriaIdAndDisponibleTrue(any());
+        verify(repositorioProductos, never()).existsByCategoriaIdAndDisponibleTrueAndActivoTrue(any());
     }
 
     @Test
@@ -152,7 +152,7 @@ class ServicioCategoriaTests {
         when(repositorioCategorias.findById(1L)).thenReturn(Optional.of(categoria));
         when(repositorioCategorias.existsByNombreIgnoreCaseAndIdNot("Bebidas", 1L))
                 .thenReturn(false);
-        when(repositorioProductos.existsByCategoriaIdAndDisponibleTrue(1L)).thenReturn(true);
+        when(repositorioProductos.existsByCategoriaIdAndDisponibleTrueAndActivoTrue(1L)).thenReturn(true);
 
         assertThatThrownBy(() -> servicio.actualizar(
                 1L, new SolicitudActualizacionCategoria("Bebidas", false)))
@@ -160,5 +160,42 @@ class ServicioCategoriaTests {
                 .hasMessageContaining("productos disponibles")
                 .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp())
                         .isEqualTo(400));
+    }
+
+    @Test
+    void eliminarCategoriaConProductosDevuelve409() {
+        Categoria categoria = categoriaExistente("Bebidas", true);
+        when(repositorioCategorias.findById(1L)).thenReturn(Optional.of(categoria));
+        when(repositorioProductos.existsByCategoriaId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> servicio.eliminar(1L))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .hasMessageContaining("con productos")
+                .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp())
+                        .isEqualTo(409));
+
+        verify(repositorioCategorias, never()).delete(any());
+    }
+
+    @Test
+    void eliminarCategoriaSinProductosBorraLaFila() {
+        Categoria categoria = categoriaExistente("Bebidas", true);
+        when(repositorioCategorias.findById(1L)).thenReturn(Optional.of(categoria));
+        when(repositorioProductos.existsByCategoriaId(1L)).thenReturn(false);
+
+        servicio.eliminar(1L);
+
+        verify(repositorioCategorias).delete(categoria);
+    }
+
+    @Test
+    void eliminarCategoriaInexistenteDevuelve404() {
+        when(repositorioCategorias.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.eliminar(99L))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .hasMessageContaining("Categoría no encontrada")
+                .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp())
+                        .isEqualTo(404));
     }
 }

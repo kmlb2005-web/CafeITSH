@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,7 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Gestión de usuarios. Protegido por rol ADMIN en ConfiguracionSeguridad.
- * No hay borrado físico: la desactivación se hace con {@code activo = false}.
+ * La desactivación se hace con {@code activo = false} y la eliminación física
+ * respeta las cuentas protegidas de la spec 010.
  */
 @RestController
 @RequestMapping("/api/usuarios")
@@ -46,5 +48,11 @@ public class ControladorUsuario {
     public RespuestaUsuario actualizar(
             @PathVariable Long id, @Valid @RequestBody SolicitudActualizacionUsuario solicitud) {
         return servicioUsuario.actualizar(id, solicitud);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+        servicioUsuario.eliminar(id);
+        return ResponseEntity.noContent().build();
     }
 }

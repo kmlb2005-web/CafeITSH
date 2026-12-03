@@ -6,13 +6,18 @@ import com.cafeitsh.backend.dto.RespuestaClientePedido;
 import com.cafeitsh.backend.dto.RespuestaCorteCaja;
 import com.cafeitsh.backend.dto.RespuestaDesglosePago;
 import com.cafeitsh.backend.dto.RespuestaPago;
+import com.cafeitsh.backend.dto.RespuestaPedido;
 import com.cafeitsh.backend.dto.SolicitudCancelacionPedido;
+import com.cafeitsh.backend.dto.SolicitudItemPedido;
+import com.cafeitsh.backend.dto.SolicitudPedidoMostrador;
 import com.cafeitsh.backend.dto.SolicitudRegistroPago;
 import com.cafeitsh.backend.entity.EstadoPedido;
 import com.cafeitsh.backend.entity.MetodoPago;
 import com.cafeitsh.backend.entity.Pago;
 import com.cafeitsh.backend.entity.Pedido;
+import com.cafeitsh.backend.entity.PedidoItem;
 import com.cafeitsh.backend.entity.Rol;
+import com.cafeitsh.backend.entity.TipoPedido;
 import com.cafeitsh.backend.entity.Usuario;
 import com.cafeitsh.backend.exception.ExcepcionNegocio;
 import com.cafeitsh.backend.repository.PagoRepository;
@@ -55,11 +60,58 @@ public class ServicioCaja {
     }
 
     @Transactional
+    public RespuestaPedido crearPedidoMostrador(SolicitudPedidoMostrador solicitud,
+                                                String correoUsuario) {
+        Usuario actor = obtenerUsuario(correoUsuario);
+        exigirCaja(actor);
+
+        if (solicitud == null || solicitud.items() == null || solicitud.items().isEmpty()) {
+            throw new ExcepcionNegocio("El pedido debe incluir al menos un producto", 400,
+                    Map.of("items", "El pedido debe incluir al menos un producto"));
+        }
+
+        String clienteNombre = normalizarTexto(solicitud.clienteNombre());
+        if (clienteNombre == null) {
+            clienteNombre = "Mostrador";
+        }
+
+        LocalDateTime entrega = ahoraMexico();
+        Pedido pedido = new Pedido();
+        pedido.setUsuario(actor);
+        pedido.setEstado(EstadoPedido.PAGADO);
+        pedido.setTipo(TipoPedido.MOSTRADOR);
+        pedido.setArchivado(false);
+        pedido.setClienteNombreMostrador(clienteNombre);
+        pedido.setFechaHoraEntrega(entrega);
+        pedido.setMetodoPagoPreferido(null);
+
+        BigDecimal total = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        for (SolicitudItemPedido itemSolicitud : solicitud.items()) {
+            PedidoItem item = servicioPedido.construirItem(itemSolicitud, entrega.toLocalDate());
+            pedido.agregarItem(item);
+            total = total.add(item.getSubtotal());
+        }
+        pedido.setTotal(total);
+        Pedido guardado = pedidos.save(pedido);
+
+        Pago pago = new Pago();
+        pago.setPedido(guardado);
+        pago.setMetodoPago(MetodoPago.EFECTIVO);
+        pago.setMonto(total.setScale(2, RoundingMode.HALF_UP));
+        pago.setFechaPago(entrega);
+        pago.setRegistradoPor(actor);
+        pago.setReferencia("MOSTRADOR-" + guardado.getId());
+        pagos.save(pago);
+
+        return servicioPedido.aRespuesta(guardado);
+    }
+
+    @Transactional
     public com.cafeitsh.backend.dto.RespuestaPedido registrarPago(Long pedidoId,
                                                                    SolicitudRegistroPago solicitud,
                                                                    String correoUsuario) {
         Usuario actor = obtenerUsuario(correoUsuario);
-        exigirCajaOAdmin(actor);
+        exigirCaja(actor);
 
         if (solicitud == null || solicitud.metodoPago() == null) {
             throw new ExcepcionNegocio("Los datos enviados no son válidos", 400,
@@ -68,6 +120,9 @@ public class ServicioCaja {
 
         Pedido pedido = pedidos.findByIdParaActualizar(pedidoId)
                 .orElseThrow(() -> new ExcepcionNegocio("Pedido no encontrado", 404));
+        if (pedido.isArchivado()) {
+            throw new ExcepcionNegocio("Pedido no encontrado", 404);
+        }
 
         if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
             throw new ExcepcionNegocio(
@@ -99,8 +154,12 @@ public class ServicioCaja {
                                                              SolicitudCancelacionPedido solicitud,
                                                              String correoUsuario) {
         Usuario actor = obtenerUsuario(correoUsuario);
+        exigirCajaOCliente(actor);
         Pedido pedido = pedidos.findByIdParaActualizar(pedidoId)
                 .orElseThrow(() -> new ExcepcionNegocio("Pedido no encontrado", 404));
+        if (pedido.isArchivado()) {
+            throw new ExcepcionNegocio("Pedido no encontrado", 404);
+        }
 
         validarPermisoCancelacion(pedido, actor);
 
@@ -203,7 +262,7 @@ public class ServicioCaja {
             }
             return;
         }
-        if (actor.getRol() == Rol.CAJA || actor.getRol() == Rol.ADMIN) {
+        if (actor.getRol() == Rol.CAJA) {
             if (pedido.getEstado() == EstadoPedido.PENDIENTE || pedido.getEstado() == EstadoPedido.PAGADO) {
                 return;
             }
@@ -212,8 +271,14 @@ public class ServicioCaja {
         throw new ExcepcionNegocio("No tienes permiso para realizar esta operación", 403);
     }
 
-    private void exigirCajaOAdmin(Usuario actor) {
-        if (actor.getRol() != Rol.CAJA && actor.getRol() != Rol.ADMIN) {
+    private void exigirCaja(Usuario actor) {
+        if (actor.getRol() != Rol.CAJA) {
+            throw new ExcepcionNegocio("No tienes permiso para realizar esta operación", 403);
+        }
+    }
+
+    private void exigirCajaOCliente(Usuario actor) {
+        if (actor.getRol() != Rol.CAJA && actor.getRol() != Rol.CLIENTE) {
             throw new ExcepcionNegocio("No tienes permiso para realizar esta operación", 403);
         }
     }
