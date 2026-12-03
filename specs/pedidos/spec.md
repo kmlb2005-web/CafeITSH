@@ -2,7 +2,7 @@
 
 **Módulo:** pedidos  
 **Sprint:** 2  
-**Estado:** aprobada y ajustada (regla de ventana/horario actualizada según acuerdo con patrocinadora)
+**Estado:** aprobada y ajustada (regla de ventana/horario actualizada según acuerdo con patrocinadora); ampliada por `specs/009-operacion-por-rol/spec.md`, que prevalece donde haya contradicción
 
 ## 1. Objetivo
 

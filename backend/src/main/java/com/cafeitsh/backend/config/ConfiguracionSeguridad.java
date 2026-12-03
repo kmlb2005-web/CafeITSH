@@ -4,6 +4,7 @@ import com.cafeitsh.backend.dto.RespuestaError;
 import com.cafeitsh.backend.security.FiltroJwt;
 import tools.jackson.databind.ObjectMapper;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -29,10 +30,15 @@ public class ConfiguracionSeguridad {
 
     private final FiltroJwt filtroJwt;
     private final ObjectMapper objectMapper;
+    private final List<String> origenesPermitidos;
 
-    public ConfiguracionSeguridad(FiltroJwt filtroJwt, ObjectMapper objectMapper) {
+    public ConfiguracionSeguridad(
+            FiltroJwt filtroJwt,
+            ObjectMapper objectMapper,
+            @Value("${cafeitsh.cors.origenes-permitidos}") List<String> origenesPermitidos) {
         this.filtroJwt = filtroJwt;
         this.objectMapper = objectMapper;
+        this.origenesPermitidos = origenesPermitidos;
     }
 
     @Bean
@@ -46,23 +52,30 @@ public class ConfiguracionSeguridad {
                 .requestMatchers("/api/auth/login", "/api/auth/registro").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/prueba").permitAll()
                 // Menú público: solo consultas GET de categorías y productos
+                .requestMatchers(HttpMethod.GET, "/api/menu/dia/*/productos").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/menu/dia", "/api/menu/dia/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/menu/dia/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
                 // Pedidos: creación solo CLIENTE, consulta para usuarios autenticados
                 .requestMatchers(HttpMethod.POST, "/api/pedidos").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/pago-simulado").hasRole("CLIENTE")
                 .requestMatchers(HttpMethod.GET, "/api/pedidos", "/api/pedidos/**").authenticated()
-                // Caja: pago y corte CAJA/ADMIN; cancelación autenticada con reglas en servicio
-                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/pago").hasAnyRole("CAJA", "ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/cancelar").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/caja/**").hasAnyRole("CAJA", "ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/cocina/**").hasAnyRole("COCINA", "ADMIN")
+                // Caja: pago, mostrador y cancelación; el servicio valida dueño y estado
+                .requestMatchers(HttpMethod.POST, "/api/caja/pedidos").hasRole("CAJA")
+                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/pago").hasRole("CAJA")
+                .requestMatchers(HttpMethod.POST, "/api/pedidos/*/cancelar")
+                        .hasAnyRole("CAJA", "CLIENTE")
+                .requestMatchers(HttpMethod.GET, "/api/caja/**").hasRole("CAJA")
+                .requestMatchers(HttpMethod.GET, "/api/cocina/**").hasRole("COCINA")
                 .requestMatchers(HttpMethod.POST, "/api/pedidos/*/en-preparacion",
-                        "/api/pedidos/*/listo").hasAnyRole("COCINA", "ADMIN")
+                        "/api/pedidos/*/listo").hasRole("COCINA")
                 .requestMatchers(HttpMethod.POST, "/api/pedidos/*/entregado")
-                        .hasAnyRole("COCINA", "CAJA", "ADMIN")
+                        .hasAnyRole("COCINA", "CAJA")
                 // Gestión de usuarios: solo ADMIN
                 .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
                 // Gestión de menú: solo ADMIN
                 .requestMatchers("/api/categorias/**", "/api/productos/**").hasRole("ADMIN")
+                .requestMatchers("/api/administracion/**").hasRole("ADMIN")
                 // Todo lo demás exige autenticación
                 .anyRequest().authenticated())
             .exceptionHandling(err -> err
@@ -85,17 +98,14 @@ public class ConfiguracionSeguridad {
     }
 
     /**
-     * Orígenes permitidos: solo entorno de desarrollo (Flutter web en el
-     * navegador del mismo equipo). Restringir antes de producción.
+     * Orígenes permitidos: se leen de {@code cafeitsh.cors.origenes-permitidos}
+     * (por defecto, solo {@code localhost} de desarrollo). Al desplegar, se
+     * reemplazan por el dominio real del frontend mediante configuración.
      */
     @Bean
     public CorsConfigurationSource fuenteCors() {
         CorsConfiguration configuracion = new CorsConfiguration();
-        configuracion.setAllowedOrigins(List.of(
-                "http://localhost:3000",
-                "http://localhost:5173",
-                "http://localhost:8080",
-                "http://localhost:8081"));
+        configuracion.setAllowedOrigins(origenesPermitidos);
         configuracion.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuracion.setAllowedHeaders(List.of("Authorization", "Content-Type"));
 

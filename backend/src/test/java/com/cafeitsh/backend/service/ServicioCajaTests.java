@@ -4,16 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.cafeitsh.backend.dto.RespuestaCorteCaja;
 import com.cafeitsh.backend.dto.SolicitudCancelacionPedido;
+import com.cafeitsh.backend.dto.SolicitudItemPedido;
+import com.cafeitsh.backend.dto.SolicitudPedidoMostrador;
 import com.cafeitsh.backend.dto.SolicitudRegistroPago;
 import com.cafeitsh.backend.entity.EstadoPedido;
 import com.cafeitsh.backend.entity.MetodoPago;
 import com.cafeitsh.backend.entity.Pago;
 import com.cafeitsh.backend.entity.Pedido;
+import com.cafeitsh.backend.entity.PedidoItem;
 import com.cafeitsh.backend.entity.Rol;
+import com.cafeitsh.backend.entity.TipoPedido;
 import com.cafeitsh.backend.entity.Usuario;
 import com.cafeitsh.backend.exception.ExcepcionNegocio;
 import com.cafeitsh.backend.repository.PagoRepository;
@@ -27,6 +32,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -58,6 +64,97 @@ class ServicioCajaTests {
                 return LocalDate.of(2026, 11, 20);
             }
         };
+    }
+
+    @Test
+    void mostradorCreaPedidoPagadoConPagoEnEfectivo() {
+        Usuario caja = usuario(2L, "caja@cafeitsh.mx", Rol.CAJA);
+        PedidoItem item = new PedidoItem();
+        item.setCantidad(2);
+        item.setPrecioUnitario(new BigDecimal("25.00"));
+        item.setSubtotal(new BigDecimal("50.00"));
+        when(repositorioUsuarios.findByCorreo("caja@cafeitsh.mx")).thenReturn(Optional.of(caja));
+        when(servicioPedido.construirItem(any(SolicitudItemPedido.class), any())).thenReturn(item);
+        when(repositorioPedidos.save(any(Pedido.class))).thenAnswer(i -> i.getArgument(0));
+        when(servicioPedido.aRespuesta(any(Pedido.class))).thenReturn(null);
+
+        servicio.crearPedidoMostrador(new SolicitudPedidoMostrador(
+                "Ana", List.of(new SolicitudItemPedido(3L, 2))), "caja@cafeitsh.mx");
+
+        ArgumentCaptor<Pedido> captorPedido = ArgumentCaptor.forClass(Pedido.class);
+        verify(repositorioPedidos).save(captorPedido.capture());
+        Pedido guardado = captorPedido.getValue();
+        assertThat(guardado.getEstado()).isEqualTo(EstadoPedido.PAGADO);
+        assertThat(guardado.getTipo()).isEqualTo(TipoPedido.MOSTRADOR);
+        assertThat(guardado.getClienteNombreMostrador()).isEqualTo("Ana");
+        assertThat(guardado.isArchivado()).isFalse();
+        assertThat(guardado.getTotal()).isEqualByComparingTo("50.00");
+
+        ArgumentCaptor<Pago> captorPago = ArgumentCaptor.forClass(Pago.class);
+        verify(repositorioPagos).save(captorPago.capture());
+        assertThat(captorPago.getValue().getMetodoPago()).isEqualTo(MetodoPago.EFECTIVO);
+        assertThat(captorPago.getValue().getMonto()).isEqualByComparingTo("50.00");
+    }
+
+    @Test
+    void clienteNoPuedeCrearPedidoDeMostrador() {
+        Usuario cliente = usuario(5L, "c@c.mx", Rol.CLIENTE);
+        when(repositorioUsuarios.findByCorreo("c@c.mx")).thenReturn(Optional.of(cliente));
+
+        assertThatThrownBy(() -> servicio.crearPedidoMostrador(new SolicitudPedidoMostrador(
+                "Ana", List.of(new SolicitudItemPedido(3L, 1))), "c@c.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(e -> assertThat(((ExcepcionNegocio) e).getEstadoHttp()).isEqualTo(403));
+    }
+
+    @Test
+    void adminNoPuedeCrearPedidoDeMostrador() {
+        Usuario admin = usuario(1L, "admin@cafeitsh.mx", Rol.ADMIN);
+        when(repositorioUsuarios.findByCorreo("admin@cafeitsh.mx")).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> servicio.crearPedidoMostrador(new SolicitudPedidoMostrador(
+                "Ana", List.of(new SolicitudItemPedido(3L, 1))), "admin@cafeitsh.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(e -> assertThat(((ExcepcionNegocio) e).getEstadoHttp()).isEqualTo(403));
+        verifyNoInteractions(repositorioPedidos, repositorioPagos);
+    }
+
+    @Test
+    void adminNoPuedeRegistrarPago() {
+        Usuario admin = usuario(1L, "admin@cafeitsh.mx", Rol.ADMIN);
+        when(repositorioUsuarios.findByCorreo("admin@cafeitsh.mx")).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> servicio.registrarPago(10L,
+                new SolicitudRegistroPago(MetodoPago.EFECTIVO, null), "admin@cafeitsh.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(e -> assertThat(((ExcepcionNegocio) e).getEstadoHttp()).isEqualTo(403));
+        verifyNoInteractions(repositorioPedidos, repositorioPagos);
+    }
+
+    @Test
+    void adminNoPuedeCancelarPedido() {
+        Usuario admin = usuario(1L, "admin@cafeitsh.mx", Rol.ADMIN);
+        when(repositorioUsuarios.findByCorreo("admin@cafeitsh.mx")).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> servicio.cancelar(10L,
+                new SolicitudCancelacionPedido("Motivo", false, false, null), "admin@cafeitsh.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(e -> assertThat(((ExcepcionNegocio) e).getEstadoHttp()).isEqualTo(403));
+        verifyNoInteractions(repositorioPedidos, repositorioPagos);
+    }
+
+    @Test
+    void pedidoArchivadoNoSePuedeCancelar() {
+        Usuario caja = usuario(2L, "caja@cafeitsh.mx", Rol.CAJA);
+        Pedido pedido = pedido(10L, EstadoPedido.PAGADO, usuario(5L, "c@c.mx", Rol.CLIENTE));
+        pedido.setArchivado(true);
+        when(repositorioUsuarios.findByCorreo("caja@cafeitsh.mx")).thenReturn(Optional.of(caja));
+        when(repositorioPedidos.findByIdParaActualizar(10L)).thenReturn(Optional.of(pedido));
+
+        assertThatThrownBy(() -> servicio.cancelar(10L,
+                new SolicitudCancelacionPedido("Motivo", false, false, null), "caja@cafeitsh.mx"))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .satisfies(e -> assertThat(((ExcepcionNegocio) e).getEstadoHttp()).isEqualTo(404));
     }
 
     @Test
@@ -158,7 +255,40 @@ class ServicioCajaTests {
         RespuestaCorteCaja corte = servicio.obtenerCorte(fecha);
         assertThat(corte.totalCobrado()).isEqualByComparingTo("50.00");
         assertThat(corte.cantidadPagos()).isEqualTo(1);
-        assertThat(corte.desglosePorMetodo()).hasSize(2);
+        assertThat(corte.desglosePorMetodo()).hasSize(3);
+        assertThat(corte.desglosePorMetodo())
+                .filteredOn(desglose -> desglose.metodoPago() == MetodoPago.SIMULADO)
+                .singleElement()
+                .satisfies(desglose -> {
+                    assertThat(desglose.cantidad()).isZero();
+                    assertThat(desglose.monto()).isEqualByComparingTo("0.00");
+                });
+    }
+
+    @Test
+    void corteIncluyePagosSimulados() {
+        LocalDate fecha = LocalDate.of(2026, 11, 20);
+        Pedido pedido = pedido(12L, EstadoPedido.PAGADO, usuario(5L, "c@c.mx", Rol.CLIENTE));
+        Pago pago = new Pago();
+        pago.setPedido(pedido);
+        pago.setMetodoPago(MetodoPago.SIMULADO);
+        pago.setMonto(new BigDecimal("30.00"));
+        pago.setFechaPago(LocalDateTime.of(2026, 11, 20, 11, 0));
+        pago.setRegistradoPor(usuario(5L, "c@c.mx", Rol.CLIENTE));
+
+        when(repositorioPagos.buscarPorRangoFecha(any(), any())).thenReturn(List.of(pago));
+        when(repositorioPedidos.buscarCanceladosPorRango(any(), any())).thenReturn(List.of());
+
+        RespuestaCorteCaja corte = servicio.obtenerCorte(fecha);
+
+        assertThat(corte.totalCobrado()).isEqualByComparingTo("30.00");
+        assertThat(corte.desglosePorMetodo())
+                .filteredOn(desglose -> desglose.metodoPago() == MetodoPago.SIMULADO)
+                .singleElement()
+                .satisfies(desglose -> {
+                    assertThat(desglose.cantidad()).isEqualTo(1L);
+                    assertThat(desglose.monto()).isEqualByComparingTo("30.00");
+                });
     }
 
     @Test

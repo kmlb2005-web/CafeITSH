@@ -69,6 +69,10 @@ class ControladorCocinaTests {
             if (pedido.get("id").asLong() == pedidoId) {
                 encontrado = true;
                 assertThat(pedido.get("estado").asText()).isEqualTo("PAGADO");
+                assertThat(pedido.get("tipo").asText()).isEqualTo("ANTICIPADO");
+                assertThat(pedido.get("clienteNombre").asText()).isEqualTo("Cliente");
+                assertThat(pedido.get("creadoEn").isNull()).isFalse();
+                assertThat(pedido.get("actualizadoEn").isNull()).isFalse();
             }
         }
         assertThat(encontrado).isTrue();
@@ -87,6 +91,39 @@ class ControladorCocinaTests {
                         .header("Authorization", "Bearer " + tokenCocina))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("ENTREGADO"));
+    }
+
+    @Test
+    void cocinaVeTipoYClienteDePedidoDeMostrador() throws Exception {
+        String tokenCaja = crearUsuarioYToken("cocina.mostrador.caja." + SUFIJO + "@cafeitsh.mx", "Caja", Rol.CAJA);
+        String tokenCocina = crearUsuarioYToken("cocina.mostrador.chef." + SUFIJO + "@cafeitsh.mx", "Cocina", Rol.COCINA);
+        Producto producto = crearProductoDisponible("Mostrador cocina " + SUFIJO, "25.00");
+
+        String respuesta = mockMvc.perform(post("/api/caja/pedidos")
+                        .header("Authorization", "Bearer " + tokenCaja)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"clienteNombre\":\"Ana\",\"items\":[{\"productoId\":"
+                                + producto.getId() + ",\"cantidad\":1}]}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long pedidoId = om.readTree(respuesta).get("id").asLong();
+
+        String lista = mockMvc.perform(get("/api/cocina/pedidos")
+                        .header("Authorization", "Bearer " + tokenCocina))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode arreglo = om.readTree(lista);
+        boolean encontrado = false;
+        for (JsonNode pedido : arreglo) {
+            if (pedido.get("id").asLong() == pedidoId) {
+                encontrado = true;
+                assertThat(pedido.get("tipo").asText()).isEqualTo("MOSTRADOR");
+                assertThat(pedido.get("clienteNombre").asText()).isEqualTo("Ana");
+                assertThat(pedido.get("creadoEn").isNull()).isFalse();
+                assertThat(pedido.has("actualizadoEn")).isTrue();
+            }
+        }
+        assertThat(encontrado).isTrue();
     }
 
     @Test

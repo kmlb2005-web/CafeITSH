@@ -8,11 +8,13 @@ import com.cafeitsh.backend.dto.RespuestaPedido;
 import com.cafeitsh.backend.dto.SolicitudCreacionPedido;
 import com.cafeitsh.backend.dto.SolicitudItemPedido;
 import com.cafeitsh.backend.entity.EstadoPedido;
+import com.cafeitsh.backend.entity.MetodoPago;
 import com.cafeitsh.backend.entity.Pago;
 import com.cafeitsh.backend.entity.Pedido;
 import com.cafeitsh.backend.entity.PedidoItem;
 import com.cafeitsh.backend.entity.Producto;
 import com.cafeitsh.backend.entity.Rol;
+import com.cafeitsh.backend.entity.TipoPedido;
 import com.cafeitsh.backend.entity.Usuario;
 import com.cafeitsh.backend.exception.ExcepcionNegocio;
 import com.cafeitsh.backend.repository.PagoRepository;
@@ -28,6 +30,7 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +49,7 @@ public class ServicioPedido {
     private final ProductoRepository productos;
     private final UsuarioRepository usuarios;
     private final PagoRepository pagos;
+    private final ServicioMenuDelDia servicioMenuDelDia;
     private final LocalTime horaApertura;
     private final LocalTime horaCierre;
     private final int tiempoPreparacionMinutos;
@@ -53,16 +57,18 @@ public class ServicioPedido {
 
     public ServicioPedido(PedidoRepository pedidos,
                           ProductoRepository productos,
-                          UsuarioRepository usuarios,
-                          PagoRepository pagos,
-                          @Value("${cafeitsh.horario-apertura:08:00}") String horarioApertura,
-                          @Value("${cafeitsh.horario-cierre:20:00}") String horarioCierre,
-                          @Value("${cafeitsh.tiempo-preparacion-minutos:15}") int tiempoPreparacionMinutos,
+                           UsuarioRepository usuarios,
+                           PagoRepository pagos,
+                           ServicioMenuDelDia servicioMenuDelDia,
+                           @Value("${cafeitsh.horario-apertura:08:00}") String horarioApertura,
+                           @Value("${cafeitsh.horario-cierre:20:00}") String horarioCierre,
+                           @Value("${cafeitsh.tiempo-preparacion-minutos:10}") int tiempoPreparacionMinutos,
                           @Value("${cafeitsh.margen-cierre-minutos:15}") int margenCierreMinutos) {
         this.pedidos = pedidos;
         this.productos = productos;
         this.usuarios = usuarios;
         this.pagos = pagos;
+        this.servicioMenuDelDia = servicioMenuDelDia;
         this.horaApertura = LocalTime.parse(horarioApertura);
         this.horaCierre = LocalTime.parse(horarioCierre);
         this.tiempoPreparacionMinutos = tiempoPreparacionMinutos;
@@ -89,12 +95,14 @@ public class ServicioPedido {
         Pedido pedido = new Pedido();
         pedido.setUsuario(cliente);
         pedido.setEstado(EstadoPedido.PENDIENTE);
+        pedido.setTipo(TipoPedido.ANTICIPADO);
+        pedido.setArchivado(false);
         pedido.setFechaHoraEntrega(entrega);
         pedido.setMetodoPagoPreferido(solicitud.metodoPagoPreferido());
 
         BigDecimal total = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         for (SolicitudItemPedido itemSolicitud : solicitud.items()) {
-            PedidoItem item = construirItem(itemSolicitud);
+            PedidoItem item = construirItem(itemSolicitud, entrega.toLocalDate());
             pedido.agregarItem(item);
             total = total.add(item.getSubtotal());
         }
@@ -105,25 +113,91 @@ public class ServicioPedido {
 
     @Transactional(readOnly = true)
     public List<RespuestaPedido> listar(String correoSolicitante) {
+        return listar(correoSolicitante, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RespuestaPedido> listar(String correoSolicitante, Boolean archivado) {
         Usuario solicitante = obtenerUsuario(correoSolicitante);
-        List<Pedido> resultado = solicitante.getRol() == Rol.CLIENTE
-                ? pedidos.buscarPorUsuarioId(solicitante.getId())
-                : pedidos.buscarTodosConDetalle();
+        boolean incluirArchivados = Boolean.TRUE.equals(archivado);
+        validarArchivados(solicitante, incluirArchivados);
+
+        List<Pedido> resultado;
+        if (solicitante.getRol() == Rol.CLIENTE) {
+            resultado = pedidos.buscarPorUsuarioId(solicitante.getId());
+        } else if (incluirArchivados) {
+            resultado = pedidos.buscarTodosConDetallePorArchivado(true);
+        } else {
+            resultado = pedidos.buscarTodosConDetalle();
+        }
         return resultado.stream().map(this::aRespuesta).toList();
     }
 
     @Transactional(readOnly = true)
     public RespuestaPedido obtenerPorId(Long id, String correoSolicitante) {
+        return obtenerPorId(id, correoSolicitante, null);
+    }
+
+    @Transactional(readOnly = true)
+    public RespuestaPedido obtenerPorId(Long id, String correoSolicitante, Boolean archivado) {
         Usuario solicitante = obtenerUsuario(correoSolicitante);
-        Pedido pedido = pedidos.buscarPorIdConDetalle(id)
-                .orElseThrow(() -> new ExcepcionNegocio("Pedido no encontrado", 404));
+        boolean incluirArchivados = Boolean.TRUE.equals(archivado);
+        validarArchivados(solicitante, incluirArchivados);
+
+        Optional<Pedido> pedido = incluirArchivados
+                ? pedidos.buscarPorIdConDetalleIncluyendoArchivado(id)
+                : pedidos.buscarPorIdConDetalle(id);
+        if (pedido.isEmpty()) {
+            throw new ExcepcionNegocio("Pedido no encontrado", 404);
+        }
 
         if (solicitante.getRol() == Rol.CLIENTE
-                && !pedido.getUsuario().getId().equals(solicitante.getId())) {
+                && !pedido.get().getUsuario().getId().equals(solicitante.getId())) {
             throw new ExcepcionNegocio("No tienes permiso para consultar este pedido", 403);
         }
 
-        return aRespuesta(pedido);
+        return aRespuesta(pedido.get());
+    }
+
+    @Transactional
+    public RespuestaPedido pagarSimulado(Long id, String correoSolicitante) {
+        Usuario cliente = obtenerUsuario(correoSolicitante);
+        if (cliente.getRol() != Rol.CLIENTE) {
+            throw new ExcepcionNegocio("Solo el cliente puede realizar el pago simulado", 403);
+        }
+
+        Pedido pedido = pedidos.findByIdParaActualizar(id)
+                .orElseThrow(() -> new ExcepcionNegocio("Pedido no encontrado", 404));
+        if (pedido.isArchivado()) {
+            throw new ExcepcionNegocio("Pedido no encontrado", 404);
+        }
+        if (pedido.getTipo() != TipoPedido.ANTICIPADO) {
+            throw new ExcepcionNegocio("Solo los pedidos anticipados pueden pagarse en línea", 403);
+        }
+        if (!pedido.getUsuario().getId().equals(cliente.getId())) {
+            throw new ExcepcionNegocio("No tienes permiso para pagar este pedido", 403);
+        }
+        if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
+            throw new ExcepcionNegocio("El pedido no está pendiente de pago", 409);
+        }
+
+        Pago pago = new Pago();
+        pago.setPedido(pedido);
+        pago.setMetodoPago(MetodoPago.SIMULADO);
+        pago.setMonto(pedido.getTotal());
+        pago.setFechaPago(LocalDateTime.now(ZONA_MEXICO));
+        pago.setRegistradoPor(cliente);
+        pago.setReferencia("SIMULADO-" + pedido.getId());
+        pagos.save(pago);
+
+        pedido.setEstado(EstadoPedido.PAGADO);
+        return aRespuesta(pedidos.save(pedido));
+    }
+
+    private void validarArchivados(Usuario solicitante, boolean incluirArchivados) {
+        if (incluirArchivados && solicitante.getRol() != Rol.ADMIN) {
+            throw new ExcepcionNegocio("No tienes permisos para consultar pedidos archivados", 403);
+        }
     }
 
     /**
@@ -172,7 +246,7 @@ public class ServicioPedido {
         }
     }
 
-    private PedidoItem construirItem(SolicitudItemPedido itemSolicitud) {
+    PedidoItem construirItem(SolicitudItemPedido itemSolicitud, LocalDate fechaEntrega) {
         if (itemSolicitud.productoId() == null) {
             throw new ExcepcionNegocio("Los datos enviados no son v?lidos", 400,
                     Map.of("items", "El producto es obligatorio"));
@@ -185,7 +259,7 @@ public class ServicioPedido {
         Producto producto = productos.findById(itemSolicitud.productoId())
                 .orElseThrow(() -> new ExcepcionNegocio("Producto no encontrado", 404));
 
-        if (!producto.isDisponible() || producto.getCategoria() == null
+        if (!producto.isDisponible() || !producto.isActivo() || producto.getCategoria() == null
                 || !producto.getCategoria().isActiva()) {
             throw new ExcepcionNegocio(
                     "El producto no est? disponible para realizar pedidos", 400,
@@ -193,7 +267,9 @@ public class ServicioPedido {
                             "El producto no est? disponible o su categor?a est? inactiva"));
         }
 
-        BigDecimal precioUnitario = producto.getPrecio().setScale(2, RoundingMode.HALF_UP);
+        BigDecimal precioUnitario = servicioMenuDelDia
+                .precioVigente(producto, fechaEntrega)
+                .setScale(2, RoundingMode.HALF_UP);
         BigDecimal subtotal = precioUnitario
                 .multiply(BigDecimal.valueOf(itemSolicitud.cantidad()))
                 .setScale(2, RoundingMode.HALF_UP);
@@ -273,15 +349,23 @@ public class ServicioPedido {
                     pedido.getObservacionReembolso());
         }
 
+        String clienteNombre = pedido.getTipo() == TipoPedido.MOSTRADOR
+                ? pedido.getClienteNombreMostrador()
+                : usuario.getNombre();
+
         return new RespuestaPedido(
                 pedido.getId(),
                 pedido.getEstado(),
+                pedido.getTipo(),
                 pedido.getFechaHoraEntrega(),
                 pedido.getMetodoPagoPreferido(),
                 pedido.getTotal(),
                 cliente,
+                clienteNombre,
                 items,
                 pedido.getCreadoEn(),
+                pedido.getActualizadoEn(),
+                pedido.isArchivado(),
                 pago,
                 cancelacion);
     }

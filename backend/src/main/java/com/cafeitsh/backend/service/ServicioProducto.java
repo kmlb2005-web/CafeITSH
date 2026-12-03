@@ -37,7 +37,16 @@ public class ServicioProducto {
 
     @Transactional(readOnly = true)
     public List<RespuestaProducto> listar() {
-        return productos.findAll().stream().map(this::aRespuesta).toList();
+        return listar(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RespuestaProducto> listar(String nombre) {
+        if (nombre == null || nombre.isBlank()) {
+            return productos.findAll().stream().map(this::aRespuesta).toList();
+        }
+        String filtro = "%" + nombre.trim().toLowerCase() + "%";
+        return productos.buscarPorNombre(filtro).stream().map(this::aRespuesta).toList();
     }
 
     @Transactional
@@ -49,7 +58,8 @@ public class ServicioProducto {
         producto.setNombre(solicitud.nombre().trim());
         producto.setDescripcion(normalizarDescripcion(solicitud.descripcion()));
         producto.setPrecio(solicitud.precio());
-        // Si no se envía disponible, se crea disponible por defecto.
+        producto.setActivo(solicitud.activo() == null || solicitud.activo());
+        producto.setEspecial(Boolean.TRUE.equals(solicitud.especial()));
         producto.setDisponible(solicitud.disponible() == null || solicitud.disponible());
 
         return aRespuesta(productos.save(producto));
@@ -64,7 +74,13 @@ public class ServicioProducto {
         producto.setNombre(solicitud.nombre().trim());
         producto.setDescripcion(normalizarDescripcion(solicitud.descripcion()));
         producto.setPrecio(solicitud.precio());
-        producto.setDisponible(solicitud.disponible());
+        if (solicitud.activo() != null) {
+            producto.setActivo(solicitud.activo());
+        }
+        producto.setEspecial(Boolean.TRUE.equals(solicitud.especial()));
+        if (solicitud.disponible() != null) {
+            producto.setDisponible(solicitud.disponible());
+        }
 
         return aRespuesta(productos.save(producto));
     }
@@ -79,6 +95,16 @@ public class ServicioProducto {
 
         producto.setDisponible(false);
         return aRespuesta(productos.save(producto));
+    }
+
+    @Transactional
+    public void eliminar(Long id) {
+        Producto producto = obtener(id);
+        if (productos.existeEnPedidos(id) || productos.existeEnMenuDelDia(id)) {
+            throw new ExcepcionNegocio(
+                    "No se puede eliminar un producto usado en pedidos o en el menú del día", 409);
+        }
+        productos.delete(producto);
     }
 
     /**
@@ -113,6 +139,8 @@ public class ServicioProducto {
                 producto.getNombre(),
                 producto.getDescripcion(),
                 producto.getPrecio(),
+                producto.isActivo(),
+                producto.isEspecial(),
                 producto.isDisponible(),
                 new RespuestaCategoriaResumen(categoria.getId(), categoria.getNombre()));
     }

@@ -15,7 +15,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * Registro de pago real confirmado por CAJA/ADMIN.
+ * Registro de pago confirmado por CAJA o generado por el cliente al pagar.
  * No almacena datos de tarjetas bancarias.
  */
 @Entity

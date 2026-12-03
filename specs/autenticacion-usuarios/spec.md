@@ -2,7 +2,7 @@
 
 **Módulo:** autenticacion-usuarios
 **Sprint:** 0 (base transversal)
-**Estado:** implementada
+**Estado:** implementada; ampliada por `specs/010-limpieza-y-crud-eliminacion/spec.md`, que prevalece en eliminación ADMIN de usuarios no protegidos, autoprotección del ADMIN y bloqueo de cambio de correo de cuentas protegidas
 
 ## 1. Objetivo
 

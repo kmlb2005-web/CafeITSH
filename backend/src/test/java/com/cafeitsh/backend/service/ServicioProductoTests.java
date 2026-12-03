@@ -54,7 +54,7 @@ class ServicioProductoTests {
 
     private SolicitudProducto solicitud(Long categoriaId) {
         return new SolicitudProducto("Café Americano", "De grano", new BigDecimal("25.00"),
-                null, categoriaId);
+                null, null, null, categoriaId);
     }
 
     @Test
@@ -106,6 +106,19 @@ class ServicioProductoTests {
     }
 
     @Test
+    void crearProductoConActivoYEspecialSeReflejaEnLaRespuesta() {
+        when(repositorioCategorias.findById(5L)).thenReturn(Optional.of(categoria("Bebidas", true)));
+        when(repositorioProductos.save(any(Producto.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        RespuestaProducto respuesta = servicio.crear(new SolicitudProducto(
+                "Café Especial", null, new BigDecimal("35.00"), true, true, true, 5L));
+
+        assertThat(respuesta.activo()).isTrue();
+        assertThat(respuesta.especial()).isTrue();
+    }
+
+    @Test
     void crearProductoConDisponibleFalseSeCreaNoDisponible() {
         Categoria activa = categoria("Bebidas", true);
         when(repositorioCategorias.findById(5L)).thenReturn(Optional.of(activa));
@@ -114,7 +127,7 @@ class ServicioProductoTests {
 
         RespuestaProducto respuesta = servicio.crear(
                 new SolicitudProducto("Café Americano", null, new BigDecimal("25.00"),
-                        false, 5L));
+                        null, null, false, 5L));
 
         assertThat(respuesta.disponible()).isFalse();
     }
@@ -170,7 +183,7 @@ class ServicioProductoTests {
         when(repositorioCategorias.findById(99L)).thenReturn(Optional.empty());
 
         SolicitudActualizacionProducto solicitud = new SolicitudActualizacionProducto(
-                "Café Americano", null, new BigDecimal("25.00"), true, 99L);
+                "Café Americano", null, new BigDecimal("25.00"), true, null, true, 99L);
 
         assertThatThrownBy(() -> servicio.actualizar(1L, solicitud))
                 .isInstanceOf(ExcepcionNegocio.class)
@@ -184,10 +197,97 @@ class ServicioProductoTests {
     }
 
     @Test
+    void actualizarSinActivoNiDisponibleConservaSusValores() {
+        Categoria activa = categoria("Bebidas", true);
+        Producto producto = new Producto();
+        producto.setCategoria(activa);
+        producto.setNombre("Café Americano");
+        producto.setPrecio(new BigDecimal("25.00"));
+        producto.setActivo(false);
+        producto.setDisponible(false);
+
+        when(repositorioProductos.findById(1L)).thenReturn(Optional.of(producto));
+        when(repositorioCategorias.findById(5L)).thenReturn(Optional.of(activa));
+        when(repositorioProductos.save(any(Producto.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        RespuestaProducto respuesta = servicio.actualizar(1L,
+                new SolicitudActualizacionProducto("Café Americano", null,
+                        new BigDecimal("25.00"), null, null, null, 5L));
+
+        assertThat(respuesta.activo()).isFalse();
+        assertThat(respuesta.disponible()).isFalse();
+        assertThat(respuesta.especial()).isFalse();
+    }
+
+    @Test
     void productoInexistenteDevuelve404() {
         when(repositorioProductos.findById(404L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> servicio.desactivar(404L))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .hasMessageContaining("Producto no encontrado")
+                .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp())
+                        .isEqualTo(404));
+    }
+
+    private Producto productoExistente() {
+        Producto producto = new Producto();
+        producto.setCategoria(categoria("Bebidas", true));
+        producto.setNombre("Café Americano");
+        producto.setPrecio(new BigDecimal("25.00"));
+        producto.setDisponible(true);
+        return producto;
+    }
+
+    @Test
+    void eliminarProductoUsadoEnPedidosDevuelve409() {
+        Producto producto = productoExistente();
+        when(repositorioProductos.findById(1L)).thenReturn(Optional.of(producto));
+        when(repositorioProductos.existeEnPedidos(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> servicio.eliminar(1L))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .hasMessageContaining("usado en pedidos o en el menú del día")
+                .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp())
+                        .isEqualTo(409));
+
+        verify(repositorioProductos, never()).delete(any());
+    }
+
+    @Test
+    void eliminarProductoUsadoEnMenuDelDiaDevuelve409() {
+        Producto producto = productoExistente();
+        when(repositorioProductos.findById(1L)).thenReturn(Optional.of(producto));
+        when(repositorioProductos.existeEnPedidos(1L)).thenReturn(false);
+        when(repositorioProductos.existeEnMenuDelDia(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> servicio.eliminar(1L))
+                .isInstanceOf(ExcepcionNegocio.class)
+                .hasMessageContaining("usado en pedidos o en el menú del día")
+                .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp())
+                        .isEqualTo(409));
+
+        verify(repositorioProductos, never()).delete(any());
+    }
+
+    @Test
+    void eliminarProductoSinDependenciasBorraLaFila() {
+        Producto producto = productoExistente();
+        when(repositorioProductos.findById(1L)).thenReturn(Optional.of(producto));
+        when(repositorioProductos.existeEnPedidos(1L)).thenReturn(false);
+        when(repositorioProductos.existeEnMenuDelDia(1L)).thenReturn(false);
+
+        servicio.eliminar(1L);
+
+        verify(repositorioProductos).delete(producto);
+    }
+
+    @Test
+    void eliminarProductoInexistenteDevuelve404() {
+        when(repositorioProductos.findById(404L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.eliminar(404L))
                 .isInstanceOf(ExcepcionNegocio.class)
                 .hasMessageContaining("Producto no encontrado")
                 .satisfies(ex -> assertThat(((ExcepcionNegocio) ex).getEstadoHttp())

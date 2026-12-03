@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -38,14 +39,24 @@ public class ControladorPedido {
                 .body(servicioPedido.crear(solicitud, detalles.getUsername()));
     }
 
+    @PostMapping("/{id}/pago-simulado")
+    public RespuestaPedido pagarSimulado(@AuthenticationPrincipal UserDetails detalles,
+                                          @PathVariable Long id) {
+        return servicioPedido.pagarSimulado(id, detalles.getUsername());
+    }
+
     @GetMapping
-    public List<RespuestaPedido> listar(@AuthenticationPrincipal UserDetails detalles) {
-        return servicioPedido.listar(detalles.getUsername());
+    public List<RespuestaPedido> listar(@AuthenticationPrincipal UserDetails detalles,
+                                        @RequestParam(name = "archivado", required = false)
+                                        Boolean archivado) {
+        return servicioPedido.listar(detalles.getUsername(), archivado);
     }
 
     @GetMapping("/{id}")
     public RespuestaPedido obtener(@AuthenticationPrincipal UserDetails detalles,
-                                   @PathVariable Long id) {
-        return servicioPedido.obtenerPorId(id, detalles.getUsername());
+                                   @PathVariable Long id,
+                                   @RequestParam(name = "archivado", required = false)
+                                   Boolean archivado) {
+        return servicioPedido.obtenerPorId(id, detalles.getUsername(), archivado);
     }
 }

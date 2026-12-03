@@ -1,10 +1,11 @@
 package com.cafeitsh.backend.entity;
 
 /**
- * Métodos de pago reales registrados por CAJA/ADMIN.
+ * Métodos de pago registrados por CAJA o por el cliente en el pago simulado.
  * No se almacenan datos de tarjetas bancarias.
  */
 public enum MetodoPago {
     EFECTIVO,
-    TRANSFERENCIA
+    TRANSFERENCIA,
+    SIMULADO
 }

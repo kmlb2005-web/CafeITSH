@@ -47,13 +47,19 @@ cafeITSH/
 │   └── src/
 │
 └── frontend/
-    └── (aún no creado — se espera un proyecto Flutter)
+    ├── android/
+    ├── lib/
+    ├── test/
+    ├── web/
+    └── pubspec.yaml
 ```
 
 ### Responsabilidades
 
 - `backend/`: lógica del servidor, API REST, autenticación y conexión con MySQL.
-- `frontend/`: aplicación móvil y/o interfaz desarrollada con Flutter (directorio vacío por ahora).
+- `frontend/`: aplicación móvil Flutter del Sprint 6; consume autenticación,
+  menú y pedidos mediante repositorios; URL base centralizada en
+  `lib/config/configuracion_api.dart`.
 - `database/`: configuración de Docker y servicio MySQL.
 - `docs/`: documentación general, arquitectura, reglas y decisiones técnicas.
 - `specs/`: especificaciones funcionales y técnicas de cada módulo.
@@ -201,7 +207,7 @@ Flyway está integrado desde el Sprint 0 (aprobado por el equipo).
 - Evitar concentrar toda la lógica en un solo archivo.
 - Reutilizar componentes cuando sea conveniente.
 - Mantener una interfaz consistente.
-- Diseñar pensando en dispositivos móviles.
+- Cliente: interfaz móvil siempre (barra inferior, columna centrada en ventanas anchas, sin bifurcación de escritorio para el cliente); ADMIN/CAJA/COCINA: interfaz de escritorio siempre (rail) según `specs/011-disposicion-interfaz-por-rol/spec.md`. La bienvenida sigue siendo responsiva por ancho.
 - Mostrar mensajes claros cuando ocurra un error.
 - Validar los formularios antes de enviar información al backend.
 
@@ -260,19 +266,21 @@ Como mínimo, la arquitectura debe permitir separar las operaciones de:
 
 No asumir permisos específicos de cada rol sin consultar la documentación funcional.
 
+**Prevalencia vigente:** `specs/009-operacion-por-rol/spec.md` (aprobada el 28/11/2026; decisión del 29/11/2026) prevalece donde contradiga a 007/008 y a specs anteriores; `specs/010-limpieza-y-crud-eliminacion/spec.md` prevalece en borrado físico controlado, eliminación ADMIN y texto `Terminado` de cocina. Matriz operativa vigente: ADMIN solo administra (catálogos, alta/edición/desactivación y eliminación de cuentas CAJA y COCINA, menú del día, resumen y pedidos archivados); CAJA cobra, cancela, registra mostrador y marca entregas; COCINA ejecuta transiciones; CLIENTE paga simuladamente y cancela solo su pedido `PENDIENTE`. ADMIN no cobra, no cancela y no ejecuta transiciones ni entregas.
+
 La autorización debe verificarse en el backend, no solamente ocultando botones o pantallas en Flutter.
 
 ## 9. Pedidos anticipados
 
 Las reglas de negocio de pedidos deben respetarse en frontend y backend.
 
-Regla vigente (ajustada y aprobada, detallada en `specs/pedidos/spec.md`):
+Regla vigente (ajustada y aprobada, detallada en `specs/pedidos/spec.md`, con la prevalencia de `specs/009-operacion-por-rol/spec.md` donde haya contradicción):
 
 - Los pedidos son anticipados del **mismo día**, con zona horaria `America/Mexico_City`, y solo pueden realizarse dentro del **horario de servicio**.
 - La hora de entrega debe cumplir: `entrega >= ahora + tiempoPreparacionMinutos` (lead time), `entrega <= horaCierre - margenCierreMinutos` (margen antes del cierre) y estar dentro del horario de servicio. Si `ahora + tiempoPreparacionMinutos` es anterior a la apertura del mismo día, el mínimo efectivo es la apertura.
 - La hora de entrega **no** exige alineación a una cuadrícula/franja exacta (p. ej. múltiplos de 10 minutos); se acepta cualquier hora válida dentro del rango.
-- Parámetros configurables en `application.yaml` (no secretos): `cafeitsh.horario-apertura` (inicial `08:00`), `cafeitsh.horario-cierre` (`20:00`), `cafeitsh.tiempo-preparacion-minutos` (`15`), `cafeitsh.margen-cierre-minutos` (`15`).
-- El pedido se crea en **PENDIENTE** y es inmutable tras su creación (Sprint 2: sin endpoints de edición ni de transición de estado).
+- Parámetros configurables en `application.yaml` (no secretos): `cafeitsh.horario-apertura` (`08:00`), `cafeitsh.horario-cierre` (`20:00`), `cafeitsh.tiempo-preparacion-minutos` (**10**), `cafeitsh.margen-cierre-minutos` (`15`).
+- El pedido anticipado se crea en **PENDIENTE** y es inmutable tras su creación. El pedido de mostrador que registra CAJA se crea ya en **PAGADO** con `EFECTIVO`, hora inmediata y sin anticipación. El pago simulado del CLIENTE es un endpoint separado que crea un `Pago SIMULADO` y transiciona `PENDIENTE → PAGADO`.
 
 Estados contemplados para los pedidos:
 
@@ -285,7 +293,7 @@ Estados contemplados para los pedidos:
 
 No modificar los estados ni sus transiciones sin revisar los requerimientos y aprobar el cambio.
 
-Las operaciones de pago, cancelación y entrega deben respetar las reglas de negocio que se documenten en sus respectivas especificaciones.
+Las operaciones de pago, cancelación y entrega deben respetar la matriz de la sección 8 y las reglas de la spec 009: CAJA paga, cancela, registra mostrador y marca entregas; COCINA ejecuta transiciones; CLIENTE solo paga simuladamente o cancela su pedido `PENDIENTE`; ADMIN no interviene en cobros, cancelaciones ni transiciones.
 
 ## 10. Documentación y especificaciones Markdown
 
@@ -396,7 +404,7 @@ No implementar múltiples módulos independientes en una sola tarea sin autoriza
 ## 13. Reglas no negociables
 
 1. No cambiar la arquitectura tecnológica sin autorización.
-2. No eliminar datos ni volúmenes de Docker.
+2. No eliminar datos ni volúmenes de Docker sin autorización; la spec 010 autoriza la limpieza física controlada y la eliminación ADMIN de las cuentas no protegidas.
 3. No almacenar secretos en Git.
 4. No introducir dependencias innecesarias.
 5. No modificar funcionalidades fuera del alcance aprobado.
@@ -412,7 +420,7 @@ No implementar múltiples módulos independientes en una sola tarea sin autoriza
 
 1. `AGENTS.md` (raíz del repositorio; resumen operativo y estado actual del proyecto)
 2. `docs/AGENTS.md` (este documento, reglas detalladas), `docs/reglas.md` y documentación general del proyecto, cuando existan.
-3. Especificación de la funcionalidad dentro de `specs/`.
+3. Especificación de la funcionalidad dentro de `specs/`; `specs/009-operacion-por-rol/spec.md` prevalece donde contradiga a otras specs, salvo en borrado físico, eliminación ADMIN y texto `Terminado`, donde prevalece `specs/010-limpieza-y-crud-eliminacion/spec.md`.
 4. Código fuente existente.
 5. Decisiones técnicas previamente documentadas.
 

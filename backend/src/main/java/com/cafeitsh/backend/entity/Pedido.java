@@ -40,6 +40,16 @@ public class Pedido {
     @Column(nullable = false, length = 30)
     private EstadoPedido estado;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private TipoPedido tipo = TipoPedido.ANTICIPADO;
+
+    @Column(name = "cliente_nombre_mostrador", length = 100)
+    private String clienteNombreMostrador;
+
+    @Column(nullable = false)
+    private boolean archivado = false;
+
     @Column(name = "fecha_hora_entrega", nullable = false)
     private LocalDateTime fechaHoraEntrega;
 
@@ -114,6 +124,30 @@ public class Pedido {
 
     public void setEstado(EstadoPedido estado) {
         this.estado = estado;
+    }
+
+    public TipoPedido getTipo() {
+        return tipo;
+    }
+
+    public void setTipo(TipoPedido tipo) {
+        this.tipo = tipo;
+    }
+
+    public String getClienteNombreMostrador() {
+        return clienteNombreMostrador;
+    }
+
+    public void setClienteNombreMostrador(String clienteNombreMostrador) {
+        this.clienteNombreMostrador = clienteNombreMostrador;
+    }
+
+    public boolean isArchivado() {
+        return archivado;
+    }
+
+    public void setArchivado(boolean archivado) {
+        this.archivado = archivado;
     }
 
     public LocalDateTime getFechaHoraEntrega() {
