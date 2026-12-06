@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../../repositorios/repositorio_administracion.dart';
+import '../../repositorios/repositorio_asistente_ia.dart';
 import '../tema.dart';
+import '../widgets/asistente_ia_admin.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/panel_estado.dart';
 import '../widgets/tarjeta_cafeteria.dart';
 
 class PantallaAdministracionInicio extends StatefulWidget {
   final RepositorioAdministracion repositorio;
+  final RepositorioAsistenteIa repositorioAsistenteIa;
 
-  const PantallaAdministracionInicio({super.key, required this.repositorio});
+  const PantallaAdministracionInicio({
+    super.key,
+    required this.repositorio,
+    required this.repositorioAsistenteIa,
+  });
 
   @override
   State<PantallaAdministracionInicio> createState() =>
@@ -109,9 +116,13 @@ class _PantallaAdministracionInicioState
               ),
             ),
             const SizedBox(height: 16),
+            AsistenteIaAdmin(
+              repositorio: widget.repositorioAsistenteIa,
+              compacto: true,
+            ),
+            const SizedBox(height: 16),
             const Text(
-              'Usa Administrar para catálogos y usuarios, Menú del día para '
-              'publicar el menú y Pedidos para consultar el archivo.',
+              'Usa Administrar para catálogos y usuarios, Menú del día para publicar el menú y Pedidos para consultar el archivo.',
               style: TextStyle(color: TemaCafeteria.textoSuave),
             ),
           ],

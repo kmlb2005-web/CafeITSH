@@ -705,7 +705,7 @@ eliminación ADMIN y ese texto.
   rol, cuenta protegida, autoborrado o dependencias. Se agregaron consultas de
   existencia en repositorios y reglas en servicios; `ConfiguracionSeguridad`
   quedó intacta y cubierta por pruebas. `docs/endpoints-api.md` pasó de 37 a
-  **40 endpoints**.
+  **42 endpoints**.
 - Frontend: diálogo de confirmación y botones `Eliminar` en administración,
   ocultos para las cuatro cuentas protegidas; texto `Terminado` en cocina.
   `RepositorioAdministracion.prueba` conserva `_sinEliminacion` por defecto para
@@ -731,3 +731,13 @@ eliminación ADMIN y ese texto.
   `Terminado → LISTO` y entrega de CAJA.
 - Sin commit ni push. Queda pendiente la revisión visual humana autorizada.
 
+
+
+## Ampliaci?n 012 ? Asistente IA ADMIN (04/12/2026) ? implementada y verificada (sin commit)
+
+- **Objetivo:** asistente IA de negocio para ADMIN (resumen anal?tico + chat) sin exponer PII ni permitir escrituras autom?ticas.
+- **Spec asociada:** `specs/012-agente-ia-admin/spec.md`.
+- **Backend:** endpoints `GET /api/administracion/ia/resumen` y `POST /api/administracion/ia/chat` (solo ADMIN). `ServicioAnaliticaIa` calcula agregados (ventas realizadas, cancelados, pendientes, ticket promedio, top productos, horas pico) incluyendo pedidos archivados; `ServicioAsistenteIaAdmin` arma contexto y delega a `ClienteOpenRouter`. Modelo por defecto `nvidia/nemotron-3.5-lightning:free`, configurable con `OPENROUTER_MODELO`; `OPENROUTER_MAX_TOKENS` por defecto 1500; reintento ?nico para respuesta vac?a no por l?mite y error controlado para `finish_reason=length`/contenido vac?o.
+- **Frontend:** widget `AsistenteIaAdmin` reutilizado en Inicio Admin y en pesta?a `Asistente IA` de Administraci?n; repositorio/modelos nuevos; correcciones de UTF-8 y montos formateados con `Formato.dinero`.
+- **Verificaci?n ejecutada:** `mvnw.cmd -q test` con MySQL real, `DB_PASSWORD` y `JWT_SECRET` ? **174 pruebas, 0 fallos, 0 errores**. `flutter analyze` ? sin issues. `flutter test -r compact` ? **47 pruebas en verde**.
+- **Pendientes:** reiniciar proceso backend para cargar el nuevo cliente OpenRouter; prueba manual en navegador con `OPENROUTER_API_KEY`; no commit/push.

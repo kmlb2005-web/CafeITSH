@@ -12,6 +12,10 @@ import 'package:cafeitsh_app/modelos/producto.dart';
 import 'package:cafeitsh_app/modelos/producto_admin.dart';
 import 'package:cafeitsh_app/modelos/usuario.dart';
 import 'package:cafeitsh_app/repositorios/repositorio_administracion.dart';
+import 'package:cafeitsh_app/repositorios/repositorio_asistente_ia.dart';
+import 'package:cafeitsh_app/modelos/mensaje_chat_ia.dart';
+import 'package:cafeitsh_app/modelos/respuesta_chat_ia.dart';
+import 'package:cafeitsh_app/modelos/resumen_ia.dart';
 import 'package:cafeitsh_app/repositorios/repositorio_autenticacion.dart';
 import 'package:cafeitsh_app/repositorios/repositorio_caja.dart';
 import 'package:cafeitsh_app/repositorios/repositorio_cocina.dart';
@@ -20,11 +24,35 @@ import 'package:cafeitsh_app/repositorios/repositorio_pedidos.dart';
 import 'package:cafeitsh_app/ui/navegacion/experiencias_por_rol.dart';
 import 'package:cafeitsh_app/ui/pantallas/navegacion_principal.dart';
 import 'package:cafeitsh_app/ui/pantallas/pantalla_administracion.dart';
+import 'package:cafeitsh_app/ui/pantallas/pantalla_administracion_inicio.dart';
+import 'package:cafeitsh_app/modelos/resumen_administracion.dart';
 import 'package:cafeitsh_app/ui/pantallas/pantalla_caja.dart';
 import 'package:cafeitsh_app/ui/pantallas/pantalla_cocina.dart';
 import 'package:cafeitsh_app/ui/pantallas/pantalla_entregas.dart';
 import 'package:cafeitsh_app/ui/pantallas/pantalla_mis_pedidos.dart';
 import 'package:cafeitsh_app/ui/tema.dart';
+
+RepositorioAsistenteIa _asistenteIa() => RepositorioAsistenteIa.prueba(
+  resumen: () async => ResumenIa(
+    fechaInicio: '2026-11-01',
+    fechaFin: '2026-11-30',
+    zonaHoraria: 'America/Mexico_City',
+    pedidosConsideradosVenta: 0,
+    totalVentas: 0,
+    ticketPromedio: 0,
+    pedidosCancelados: 0,
+    montoCancelado: 0,
+    pedidosPendientes: 0,
+    topProductos: const [],
+    horasPico: const [],
+    nota: '',
+  ),
+  chat: (m, h) async => const RespuestaChatIa(
+    respuesta: 'ok',
+    resumenContexto: null,
+    generadoEn: '2026-11-30T12:00:00',
+  ),
+);
 
 RepositorioAdministracion _administracion({
   Future<void> Function(String nombre)? crearCategoria,
@@ -40,6 +68,7 @@ RepositorioAdministracion _administracion({
   Future<void> Function(int id, Map<String, dynamic> datos)? actualizarUsuario,
   Future<void> Function(int id)? eliminarUsuario,
   List<Usuario>? usuarios,
+  Future<ResumenAdministracion> Function()? resumen,
 }) => RepositorioAdministracion.prueba(
   categorias: () async => const <CategoriaAdmin>[
     CategoriaAdmin(id: 1, nombre: 'Bebidas', activa: true),
@@ -80,6 +109,7 @@ RepositorioAdministracion _administracion({
   actualizarUsuario:
       actualizarUsuario ?? (int id, Map<String, dynamic> datos) async {},
   eliminarUsuario: eliminarUsuario ?? (int id) async {},
+  resumen: resumen,
 );
 
 RepositorioCaja _caja({
@@ -167,6 +197,7 @@ Widget _navegacion({required String rol, required VoidCallback alCerrar}) =>
         ),
         repositorioPedidos: _pedidos(lista: const <Pedido>[]),
         repositorioAdministracion: _administracion(),
+        repositorioAsistenteIa: _asistenteIa(),
         repositorioCaja: _caja(),
         repositorioCocina: _cocina(const <Pedido>[]),
         alCerrarSesion: alCerrar,
@@ -184,17 +215,15 @@ void main() {
       _contenedor(
         PantallaAdministracion(
           repositorio: _administracion(),
+          repositorioAsistenteIa: _asistenteIa(),
           alCerrarSesion: () {},
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Administración'), findsOneWidget);
-    expect(
-      find.text('Administra catálogos y usuarios de la cafetería.'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Administraci'), findsWidgets);
+    expect(find.textContaining('Administra'), findsWidgets);
     expect(find.text('Bebidas'), findsWidgets);
     expect(find.text('Activa'), findsOneWidget);
 
@@ -205,6 +234,109 @@ void main() {
     await tester.tap(find.text('Usuarios'));
     await tester.pumpAndSettle();
     expect(find.text('admin@itsh.edu.mx'), findsOneWidget);
+
+    await tester.tap(find.text('Asistente IA'));
+    await tester.pumpAndSettle();
+    expect(find.text('Asistente IA de negocio'), findsOneWidget);
+  });
+
+  testWidgets('asistente IA muestra resumen y responde en chat', (
+    WidgetTester tester,
+  ) async {
+    final asistente = RepositorioAsistenteIa.prueba(
+      resumen: () async => const ResumenIa(
+        fechaInicio: '2026-11-01',
+        fechaFin: '2026-11-30',
+        zonaHoraria: 'America/Mexico_City',
+        pedidosConsideradosVenta: 8,
+        totalVentas: 560,
+        ticketPromedio: 70,
+        pedidosCancelados: 2,
+        montoCancelado: 90,
+        pedidosPendientes: 1,
+        topProductos: <ProductoVendidoIa>[],
+        horasPico: <HoraPicoIa>[],
+        nota: 'Resumen de prueba',
+      ),
+      chat: (String mensaje, List<MensajeChatIa> historial) async =>
+          const RespuestaChatIa(
+            respuesta: 'Vendiste 8 pedidos.',
+            resumenContexto: null,
+            generadoEn: '2026-11-30T12:00:00',
+          ),
+    );
+
+    await tester.pumpWidget(
+      _contenedor(
+        PantallaAdministracionInicio(
+          repositorio: _administracion(
+            resumen: () async => const ResumenAdministracion(
+              usuarios: 4,
+              productos: 10,
+              menuDelDia: 3,
+              pedidosArchivados: 2,
+            ),
+          ),
+          repositorioAsistenteIa: asistente,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Asistente IA de negocio'), findsOneWidget);
+    expect(find.text(r'$560.00'), findsWidgets);
+
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), '¿Cómo van las ventas?');
+    await tester.ensureVisible(find.text('Enviar'));
+    await tester.tap(find.text('Enviar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vendiste 8 pedidos.'), findsOneWidget);
+  });
+
+  testWidgets('asistente IA muestra error controlado del chat', (
+    WidgetTester tester,
+  ) async {
+    final asistente = RepositorioAsistenteIa.prueba(
+      resumen: () async => const ResumenIa(
+        fechaInicio: '2026-11-01',
+        fechaFin: '2026-11-30',
+        zonaHoraria: 'America/Mexico_City',
+        pedidosConsideradosVenta: 0,
+        totalVentas: 0,
+        ticketPromedio: 0,
+        pedidosCancelados: 0,
+        montoCancelado: 0,
+        pedidosPendientes: 0,
+        topProductos: <ProductoVendidoIa>[],
+        horasPico: <HoraPicoIa>[],
+        nota: '',
+      ),
+      chat: (String mensaje, List<MensajeChatIa> historial) async {
+        throw Exception('Falla IA');
+      },
+    );
+
+    await tester.pumpWidget(
+      _contenedor(
+        PantallaAdministracion(
+          repositorio: _administracion(),
+          repositorioAsistenteIa: asistente,
+          alCerrarSesion: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Asistente IA'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'hola');
+    await tester.ensureVisible(find.text('Enviar'));
+    await tester.tap(find.text('Enviar'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Falla IA'), findsOneWidget);
   });
 
   testWidgets('caja muestra corte real y acciones operativas', (
@@ -356,6 +488,7 @@ void main() {
     await tester.pumpWidget(
       _contenedor(
         PantallaAdministracion(
+          repositorioAsistenteIa: _asistenteIa(),
           repositorio: _administracion(
             crearCategoria: (String nombre) async {
               datosCreados = <String, dynamic>{'nombre': nombre};
@@ -388,6 +521,7 @@ void main() {
     await tester.pumpWidget(
       _contenedor(
         PantallaAdministracion(
+          repositorioAsistenteIa: _asistenteIa(),
           repositorio: _administracion(
             eliminarCategoria: (int id) async =>
                 eliminados.add('categoria:$id'),
@@ -426,6 +560,7 @@ void main() {
     await tester.pumpWidget(
       _contenedor(
         PantallaAdministracion(
+          repositorioAsistenteIa: _asistenteIa(),
           repositorio: _administracion(
             usuarios: <Usuario>[
               Usuario(

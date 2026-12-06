@@ -12,6 +12,9 @@ import 'package:cafeitsh_app/modelos/producto.dart';
 import 'package:cafeitsh_app/modelos/producto_admin.dart';
 import 'package:cafeitsh_app/modelos/usuario.dart';
 import 'package:cafeitsh_app/repositorios/repositorio_administracion.dart';
+import 'package:cafeitsh_app/repositorios/repositorio_asistente_ia.dart';
+import 'package:cafeitsh_app/modelos/respuesta_chat_ia.dart';
+import 'package:cafeitsh_app/modelos/resumen_ia.dart';
 import 'package:cafeitsh_app/repositorios/repositorio_autenticacion.dart';
 import 'package:cafeitsh_app/repositorios/repositorio_caja.dart';
 import 'package:cafeitsh_app/repositorios/repositorio_cocina.dart';
@@ -21,6 +24,7 @@ import 'package:cafeitsh_app/ui/navegacion/destino_navegacion.dart';
 import 'package:cafeitsh_app/ui/navegacion/experiencias_por_rol.dart';
 import 'package:cafeitsh_app/ui/pantallas/navegacion_principal.dart';
 import 'package:cafeitsh_app/ui/tema.dart';
+import 'package:cafeitsh_app/ui/widgets/iconos_cafeteria.dart';
 
 Map<String, dynamic> _respuestaUsuario(String rol) => <String, dynamic>{
   'token': 'token-de-prueba',
@@ -109,6 +113,28 @@ RepositorioAdministracion _administracion() => RepositorioAdministracion.prueba(
   actualizarUsuario: (int id, Map<String, dynamic> datos) async {},
 );
 
+RepositorioAsistenteIa _asistenteIa() => RepositorioAsistenteIa.prueba(
+  resumen: () async => const ResumenIa(
+    fechaInicio: '2026-11-01',
+    fechaFin: '2026-11-30',
+    zonaHoraria: 'America/Mexico_City',
+    pedidosConsideradosVenta: 0,
+    totalVentas: 0,
+    ticketPromedio: 0,
+    pedidosCancelados: 0,
+    montoCancelado: 0,
+    pedidosPendientes: 0,
+    topProductos: <ProductoVendidoIa>[],
+    horasPico: <HoraPicoIa>[],
+    nota: '',
+  ),
+  chat: (m, h) async => const RespuestaChatIa(
+    respuesta: 'ok',
+    resumenContexto: null,
+    generadoEn: '2026-11-30T12:00:00',
+  ),
+);
+
 RepositorioCaja _caja() => RepositorioCaja.prueba(
   corte: (String? fecha) async => const CorteCaja(
     fecha: '2026-11-28',
@@ -141,6 +167,7 @@ Widget _navegacion(String rol) => MaterialApp(
     repositorioMenu: _menu(),
     repositorioPedidos: _pedidos(),
     repositorioAdministracion: _administracion(),
+    repositorioAsistenteIa: _asistenteIa(),
     repositorioCaja: _caja(),
     repositorioCocina: _cocina(),
     alCerrarSesion: () {},
@@ -207,12 +234,13 @@ void main() {
     expect(find.text('Administrar'), findsOneWidget);
     expect(find.text('Panel de administración'), findsOneWidget);
 
-    await tester.tap(find.text('Administrar'));
+    await tester.tap(find.byIcon(IconosCafeteria.administracion).first);
     await tester.pumpAndSettle();
 
     expect(find.text('Administración'), findsOneWidget);
+    expect(find.text('Asistente IA'), findsWidgets);
     expect(
-      find.text('Administra catálogos y usuarios de la cafetería.'),
+      find.text('Administra catálogos, usuarios y consulta el asistente IA.'),
       findsOneWidget,
     );
     expect(find.text('Bebidas'), findsOneWidget);

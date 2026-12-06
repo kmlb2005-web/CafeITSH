@@ -6,6 +6,8 @@ import '../../modelos/formato.dart';
 import '../../modelos/producto_admin.dart';
 import '../../modelos/usuario.dart';
 import '../../repositorios/repositorio_administracion.dart';
+import '../../repositorios/repositorio_asistente_ia.dart';
+import '../widgets/asistente_ia_admin.dart';
 import '../tema.dart';
 import '../widgets/encabezado_rol.dart';
 import '../widgets/formularios_operativos.dart';
@@ -15,11 +17,13 @@ import '../widgets/tarjeta_cafeteria.dart';
 
 class PantallaAdministracion extends StatefulWidget {
   final RepositorioAdministracion repositorio;
+  final RepositorioAsistenteIa repositorioAsistenteIa;
   final VoidCallback? alCerrarSesion;
 
   const PantallaAdministracion({
     super.key,
     required this.repositorio,
+    required this.repositorioAsistenteIa,
     this.alCerrarSesion,
   });
 
@@ -211,7 +215,7 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
         ),
       ),
       body: DefaultTabController(
-        length: 3,
+        length: 4,
         child: Column(
           children: <Widget>[
             const Padding(
@@ -219,7 +223,7 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Administra catálogos y usuarios de la cafetería.',
+                  'Administra catálogos, usuarios y consulta el asistente IA.',
                   style: TextStyle(
                     color: TemaCafeteria.textoSuave,
                     fontSize: 13,
@@ -228,10 +232,13 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
               ),
             ),
             const TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
               tabs: <Widget>[
                 Tab(text: 'Categorías'),
                 Tab(text: 'Productos'),
                 Tab(text: 'Usuarios'),
+                Tab(text: 'Asistente IA'),
               ],
             ),
             Expanded(
@@ -273,6 +280,14 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
                                   ancho,
                                   'No hay usuarios registrados.',
                                 ),
+                              ),
+                              ListView(
+                                padding: const EdgeInsets.all(16),
+                                children: <Widget>[
+                                  AsistenteIaAdmin(
+                                    repositorio: widget.repositorioAsistenteIa,
+                                  ),
+                                ],
                               ),
                             ],
                           ),

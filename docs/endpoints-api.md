@@ -1,6 +1,6 @@
 # Documentación de endpoints — API cafeITSH
 
-Contrato del backend (Spring Boot, puerto `8081`) para el equipo de frontend. Cubre los **40 endpoints** declarados en controladores tras la ampliación 010 (29/11/2026): 39 en `controller/` más `GET /api/prueba`. Fuente de verdad: el código y las specs; `specs/010-limpieza-y-crud-eliminacion/spec.md` prevalece en borrado físico controlado, eliminación ADMIN y texto `Terminado`, y `specs/009-operacion-por-rol/spec.md` prevalece donde contradiga a specs anteriores. Decisión vigente: **ADMIN solo administra**, con eliminación física de catálogos y cuentas no protegidas; no cobra, no cancela y no ejecuta transiciones ni entregas.
+Contrato del backend (Spring Boot, puerto `8081`) para el equipo de frontend. Cubre los **42 endpoints** declarados en controladores tras la ampliación 012 (04/12/2026): 41 en `controller/` más `GET /api/prueba`. Fuente de verdad: el código y las specs; `specs/010-limpieza-y-crud-eliminacion/spec.md` prevalece en borrado físico controlado, eliminación ADMIN y texto `Terminado`, y `specs/009-operacion-por-rol/spec.md` prevalece donde contradiga a specs anteriores. Decisión vigente: **ADMIN solo administra**, con eliminación física de catálogos y cuentas no protegidas; no cobra, no cancela y no ejecuta transiciones ni entregas.
 
 ## 1. Convenciones
 

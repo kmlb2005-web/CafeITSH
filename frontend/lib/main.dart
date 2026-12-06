@@ -4,6 +4,7 @@ import 'core/almacenamiento/sesion.dart';
 import 'estado/avisos.dart';
 import 'estado/carrito.dart';
 import 'repositorios/repositorio_administracion.dart';
+import 'repositorios/repositorio_asistente_ia.dart';
 import 'repositorios/repositorio_autenticacion.dart';
 import 'repositorios/repositorio_caja.dart';
 import 'repositorios/repositorio_cocina.dart';
@@ -31,21 +32,34 @@ class _AplicacionCafeteriaState extends State<AplicacionCafeteria> {
   final RepositorioMenu _menu = RepositorioMenu();
   final RepositorioPedidos _pedidos = RepositorioPedidos();
   final RepositorioAdministracion _administracion = RepositorioAdministracion();
+  final RepositorioAsistenteIa _asistenteIa = RepositorioAsistenteIa();
   final RepositorioCaja _caja = RepositorioCaja();
   final RepositorioCocina _cocina = RepositorioCocina();
-
   bool _autenticado = Sesion.autenticado;
+
+  void _alAutenticarse() {
+    setState(() => _autenticado = true);
+  }
 
   void _cerrarSesion() {
     Sesion.cerrar();
+    _carrito.limpiar();
+    _avisos.limpiar();
     setState(() => _autenticado = false);
+  }
+
+  @override
+  void dispose() {
+    _carrito.dispose();
+    _avisos.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Cafetería ITSH',
       debugShowCheckedModeBanner: false,
+      title: 'Cafetería ITSH',
       theme: TemaCafeteria.tema(),
       home: _autenticado
           ? NavegacionPrincipal(
@@ -55,13 +69,14 @@ class _AplicacionCafeteriaState extends State<AplicacionCafeteria> {
               repositorioMenu: _menu,
               repositorioPedidos: _pedidos,
               repositorioAdministracion: _administracion,
+              repositorioAsistenteIa: _asistenteIa,
               repositorioCaja: _caja,
               repositorioCocina: _cocina,
               alCerrarSesion: _cerrarSesion,
             )
           : PantallaBienvenida(
               repositorio: _autenticacion,
-              alAutenticar: () => setState(() => _autenticado = true),
+              alAutenticar: _alAutenticarse,
             ),
     );
   }

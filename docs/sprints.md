@@ -171,3 +171,14 @@ Al cerrar cada sprint, se crea o actualiza en `docs/`:
 ```
 
 Así cualquier sesión futura (o el equipo) ve de un vistazo qué se hizo, en qué orden y con qué resultado. Además, el reporte final de cada sprint entregado en el chat refleja el mismo contenido que queda escrito en la bitácora — nunca se afirman pruebas que no se ejecutaron.
+
+
+## Ampliaci?n 012 ? Asistente IA ADMIN (04/12/2026) ? implementada y verificada (sin commit)
+
+- **Objetivo:** agregar un asistente IA de solo lectura para ADMIN, con contexto agregado calculado por backend y chat v?a OpenRouter.
+- **Spec asociada:** `specs/012-agente-ia-admin/spec.md`.
+- **Rama de trabajo:** `main` (cambios locales sin commit ni push).
+- **Backend:** `GET /api/administracion/ia/resumen` y `POST /api/administracion/ia/chat` (solo ADMIN). Agregados en `ServicioAnaliticaIa`/`ConsultaAnaliticaIaRepository`; cliente OpenRouter con modelo por defecto `nvidia/nemotron-3.5-lightning:free`, `max_tokens` configurable, manejo de `finish_reason=length`/contenido vac?o y reintento controlado. Sin migraciones nuevas.
+- **Frontend:** `AsistenteIaAdmin` en Inicio y pesta?a `Asistente IA` en Administraci?n; repositorio/modelos IA; mensajes y codificaci?n UTF-8 corregidos.
+- **Verificaci?n (agente):** backend `mvnw.cmd -q test` con `DB_PASSWORD` y `JWT_SECRET` ? **174 pruebas, 0 fallos, 0 errores**. Frontend `dart format lib test`, `flutter analyze` (sin issues), `flutter test` (**47 pruebas en verde**).
+- **Pendientes:** reiniciar backend para cargar el cliente OpenRouter nuevo; prueba manual con `OPENROUTER_API_KEY` real.

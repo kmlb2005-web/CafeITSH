@@ -6,6 +6,7 @@ import '../../estado/carrito.dart';
 import '../../modelos/pedido.dart';
 import '../../modelos/producto.dart';
 import '../../repositorios/repositorio_administracion.dart';
+import '../../repositorios/repositorio_asistente_ia.dart';
 import '../../repositorios/repositorio_autenticacion.dart';
 import '../../repositorios/repositorio_caja.dart';
 import '../../repositorios/repositorio_cocina.dart';
@@ -41,6 +42,7 @@ class NavegacionPrincipal extends StatefulWidget {
   final RepositorioMenu repositorioMenu;
   final RepositorioPedidos repositorioPedidos;
   final RepositorioAdministracion repositorioAdministracion;
+  final RepositorioAsistenteIa repositorioAsistenteIa;
   final RepositorioCaja repositorioCaja;
   final RepositorioCocina repositorioCocina;
   final VoidCallback alCerrarSesion;
@@ -53,6 +55,7 @@ class NavegacionPrincipal extends StatefulWidget {
     required this.repositorioMenu,
     required this.repositorioPedidos,
     required this.repositorioAdministracion,
+    required this.repositorioAsistenteIa,
     required this.repositorioCaja,
     required this.repositorioCocina,
     required this.alCerrarSesion,
@@ -137,6 +140,7 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
       case 'administracion':
         return PantallaAdministracion(
           repositorio: widget.repositorioAdministracion,
+          repositorioAsistenteIa: widget.repositorioAsistenteIa,
           alCerrarSesion: widget.alCerrarSesion,
         );
       case 'menuDia':
@@ -182,6 +186,7 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
         if (rol == ExperienciasPorRol.administrador) {
           return PantallaAdministracionInicio(
             repositorio: widget.repositorioAdministracion,
+            repositorioAsistenteIa: widget.repositorioAsistenteIa,
           );
         }
         if (rol != ExperienciasPorRol.cliente) {
@@ -267,9 +272,6 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
           )
         : contenidoCentral;
 
-    return Scaffold(
-      backgroundColor: TemaCafeteria.fondo,
-      body: cuerpo,
-    );
+    return Scaffold(backgroundColor: TemaCafeteria.fondo, body: cuerpo);
   }
 }

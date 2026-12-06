@@ -37,3 +37,12 @@ cafeitsh:
   # dominio real del frontend al desplegar (nunca usar "*").
   cors:
     origenes-permitidos: http://localhost:3000,http://localhost:5173,http://localhost:8080,http://localhost:8081
+# Asistente IA (OpenRouter) - ver specs/012-agente-ia-admin/spec.md
+openrouter:
+  api-key: ${OPENROUTER_API_KEY:}
+  base-url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
+  modelo: ${OPENROUTER_MODELO:nvidia/nemotron-3.5-lightning:free}
+  timeout-segundos: ${OPENROUTER_TIMEOUT_SEGUNDOS:30}
+  max-tokens: ${OPENROUTER_MAX_TOKENS:1500}
+  max-historial: ${OPENROUTER_MAX_HISTORIAL:10}
+  max-caracteres-mensaje: ${OPENROUTER_MAX_CARACTERES_MENSAJE:1200}

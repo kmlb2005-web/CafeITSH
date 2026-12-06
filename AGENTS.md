@@ -30,8 +30,8 @@ Si un documento contradice al código, informar la diferencia y esperar decisió
   simulado, pedido de mostrador, resumen/archivo para ADMIN y roles corregidos.
   Ampliación 010 (29–30/11/2026): limpieza física controlada, eliminación ADMIN
   con cuentas protegidas y texto `Terminado` en cocina. Verificado por el agente
-  y por el usuario con `mvnw.cmd test` (170 pruebas en verde) y `mvnw.cmd package`
-  (BUILD SUCCESS) contra MySQL real; **40 endpoints** documentados en
+  y por el usuario con `mvnw.cmd test` (174 pruebas en verde) y `mvnw.cmd package`
+  (BUILD SUCCESS) contra MySQL real; **42 endpoints** documentados en
   `docs/endpoints-api.md`.
 - `frontend/`: proyecto Flutter en `sprint-6-frontend` con las **diez pantallas**
   del flujo del cliente, conectadas a autenticación, menú y pedidos, más
