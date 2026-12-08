@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../config/configuracion_api.dart';
 import '../core/almacenamiento/sesion.dart';
 import '../core/red/cliente_api.dart';
@@ -6,6 +8,7 @@ import '../core/red/operaciones.dart';
 import '../core/red/respuesta_http.dart';
 import '../core/red/utilidades.dart';
 import '../modelos/categoria_admin.dart';
+import '../modelos/imagen_elegida.dart';
 import '../modelos/pedido.dart';
 import '../modelos/producto_admin.dart';
 import '../modelos/resumen_administracion.dart';
@@ -31,6 +34,11 @@ Future<List<Pedido>> Function(bool archivado) _pedidosArchivadosVacios() {
 
 Future<void> _sinEliminacion(int id) async {}
 
+/// Subida de imagen no disponible en modo prueba (spec 013).
+Future<void> _sinSubirImagen(int productoId, ImagenElegida imagen) async {
+  throw const ExcepcionApi('Carga de imagen no disponible en modo prueba.');
+}
+
 class RepositorioAdministracion {
   final Future<List<CategoriaAdmin>> Function() _categorias;
   final Future<List<ProductoAdmin>> Function(String? nombre) _productos;
@@ -41,7 +49,10 @@ class RepositorioAdministracion {
   final Future<void> Function(int id, Map<String, dynamic> datos)
   _actualizarCategoria;
   final Future<void> Function(int id) _desactivarCategoria;
-  final Future<void> Function(Map<String, dynamic> datos) _crearProducto;
+  final Future<ProductoAdmin> Function(Map<String, dynamic> datos)
+  _crearProducto;
+  final Future<void> Function(int productoId, ImagenElegida imagen)
+  _subirImagen;
   final Future<void> Function(int id, Map<String, dynamic> datos)
   _actualizarProducto;
   final Future<void> Function(int id) _desactivarProducto;
@@ -63,6 +74,7 @@ class RepositorioAdministracion {
       _desactivarCategoria = _desactivarCategoriaRemoto,
       _eliminarCategoria = _eliminarCategoriaRemoto,
       _crearProducto = _crearProductoRemoto,
+      _subirImagen = _subirImagenRemoto,
       _actualizarProducto = _actualizarProductoRemoto,
       _desactivarProducto = _desactivarProductoRemoto,
       _eliminarProducto = _eliminarProductoRemoto,
@@ -79,7 +91,9 @@ class RepositorioAdministracion {
     actualizarCategoria,
     required Future<void> Function(int id) desactivarCategoria,
     Future<void> Function(int id)? eliminarCategoria,
-    required Future<void> Function(Map<String, dynamic> datos) crearProducto,
+    required Future<ProductoAdmin> Function(Map<String, dynamic> datos)
+    crearProducto,
+    Future<void> Function(int productoId, ImagenElegida imagen)? subirImagen,
     required Future<void> Function(int id, Map<String, dynamic> datos)
     actualizarProducto,
     required Future<void> Function(int id) desactivarProducto,
@@ -100,6 +114,7 @@ class RepositorioAdministracion {
        _desactivarCategoria = desactivarCategoria,
        _eliminarCategoria = eliminarCategoria ?? _sinEliminacion,
        _crearProducto = crearProducto,
+       _subirImagen = subirImagen ?? _sinSubirImagen,
        _actualizarProducto = actualizarProducto,
        _desactivarProducto = desactivarProducto,
        _eliminarProducto = eliminarProducto ?? _sinEliminacion,
@@ -128,8 +143,15 @@ class RepositorioAdministracion {
 
   Future<void> eliminarCategoria(int id) => _eliminarCategoria(id);
 
-  Future<void> crearProducto(Map<String, dynamic> datos) =>
+  Future<ProductoAdmin> crearProducto(Map<String, dynamic> datos) =>
       _crearProducto(datos);
+
+  /// Sube o reemplaza la imagen del producto (spec 013): multipart con
+  /// el campo `archivo`. Solo ADMIN (autorización verificada en backend).
+  Future<void> subirImagenProducto({
+    required int productoId,
+    required ImagenElegida imagen,
+  }) => _subirImagen(productoId, imagen);
 
   Future<void> actualizarProducto(int id, Map<String, dynamic> datos) =>
       _actualizarProducto(id, datos);
@@ -224,8 +246,31 @@ class RepositorioAdministracion {
   static Future<void> _eliminarCategoriaRemoto(int id) =>
       enviarEscritura(metodo: 'DELETE', ruta: '/api/categorias/$id');
 
-  static Future<void> _crearProductoRemoto(Map<String, dynamic> datos) =>
-      enviarEscritura(metodo: 'POST', ruta: '/api/productos', datos: datos);
+  static Future<ProductoAdmin> _crearProductoRemoto(
+    Map<String, dynamic> datos,
+  ) async {
+    final cuerpo = await enviarEscrituraConCuerpo(
+      metodo: 'POST',
+      ruta: '/api/productos',
+      datos: datos,
+    );
+    return ProductoAdmin.desdeJson(jsonDecode(cuerpo) as Map<String, dynamic>);
+  }
+
+  static Future<void> _subirImagenRemoto(
+    int productoId,
+    ImagenElegida imagen,
+  ) async {
+    final respuesta = await ClienteApi.enviarArchivo(
+      uri: ConfiguracionApi.uri('/api/productos/$productoId/imagen'),
+      cabeceras: Sesion.cabeceras,
+      campo: 'archivo',
+      nombreArchivo: imagen.nombre,
+      bytes: imagen.bytes,
+      tipoContenido: imagen.tipoEfectivo,
+    );
+    _validar(respuesta);
+  }
 
   static Future<void> _actualizarProductoRemoto(
     int id,
@@ -251,7 +296,7 @@ class RepositorioAdministracion {
 
   static void _validar(RespuestaHttp respuesta) {
     if (respuesta.codigo == 401) {
-      Sesion.cerrar();
+      Sesion.cerrarPorExpiracion();
       throw const ExcepcionApi('Tu sesión terminó. Vuelve a iniciar sesión.');
     }
     if (!respuesta.esCorrecta) throw ExcepcionApi.desdeRespuesta(respuesta);

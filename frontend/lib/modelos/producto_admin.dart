@@ -9,6 +9,9 @@ class ProductoAdmin {
   final int categoriaId;
   final String categoriaNombre;
 
+  /// Nombre del archivo de imagen subido (spec 013); null si no tiene.
+  final String? imagen;
+
   const ProductoAdmin({
     required this.id,
     required this.nombre,
@@ -19,6 +22,7 @@ class ProductoAdmin {
     required this.categoriaNombre,
     this.activo = true,
     this.especial = false,
+    this.imagen,
   });
 
   factory ProductoAdmin.desdeJson(Map<String, dynamic> datos) {
@@ -36,6 +40,7 @@ class ProductoAdmin {
       especial: datos['especial'] as bool? ?? false,
       categoriaId: (categoria['id'] as num?)?.toInt() ?? 0,
       categoriaNombre: categoria['nombre']?.toString() ?? '',
+      imagen: datos['imagen']?.toString(),
     );
   }
 

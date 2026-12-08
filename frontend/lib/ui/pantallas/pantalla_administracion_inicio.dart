@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../core/red/excepciones.dart';
 import '../../repositorios/repositorio_administracion.dart';
 import '../../repositorios/repositorio_asistente_ia.dart';
 import '../tema.dart';
 import '../widgets/asistente_ia_admin.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/panel_estado.dart';
 import '../widgets/tarjeta_cafeteria.dart';
@@ -11,11 +13,13 @@ import '../widgets/tarjeta_cafeteria.dart';
 class PantallaAdministracionInicio extends StatefulWidget {
   final RepositorioAdministracion repositorio;
   final RepositorioAsistenteIa repositorioAsistenteIa;
+  final ValueChanged<String>? alNavegar;
 
   const PantallaAdministracionInicio({
     super.key,
     required this.repositorio,
     required this.repositorioAsistenteIa,
+    this.alNavegar,
   });
 
   @override
@@ -53,10 +57,13 @@ class _PantallaAdministracionInicioState
         _archivados = resumen.pedidosArchivados;
         _cargando = false;
       });
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo cargar el resumen de administración.';
+        _error = mensajeDeError(
+          fallo,
+          'No se pudo cargar el resumen de administración.',
+        );
         _cargando = false;
       });
     }
@@ -66,16 +73,22 @@ class _PantallaAdministracionInicioState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      appBar: AppBar(title: const Text('Panel de administración')),
       body: RefreshIndicator(
         onRefresh: _cargar,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
+            const EncabezadoPantalla(
+              titulo: 'Panel de administración',
+              subtitulo: 'Resumen general de la cafetería',
+              ilustracion: ModuloIlustracion.reportes,
+              padding: EdgeInsets.only(bottom: 8),
+            ),
             PanelEstado(
               cargando: _cargando,
               error: _error,
               mensajeVacio: '',
+              alReintentar: _error == null ? null : _cargar,
               child: Wrap(
                 spacing: 12,
                 runSpacing: 12,
@@ -86,6 +99,9 @@ class _PantallaAdministracionInicioState
                       titulo: 'Usuarios',
                       subtitulo: '$_usuarios registrados',
                       icono: IconosCafeteria.usuarios,
+                      alTocar: widget.alNavegar == null
+                          ? null
+                          : () => widget.alNavegar!('administracion'),
                     ),
                   ),
                   SizedBox(
@@ -94,6 +110,9 @@ class _PantallaAdministracionInicioState
                       titulo: 'Productos',
                       subtitulo: '$_productos en catálogo',
                       icono: IconosCafeteria.producto,
+                      alTocar: widget.alNavegar == null
+                          ? null
+                          : () => widget.alNavegar!('administracion'),
                     ),
                   ),
                   SizedBox(
@@ -102,6 +121,9 @@ class _PantallaAdministracionInicioState
                       titulo: 'Menú del día',
                       subtitulo: '$_menuDelDia productos publicados',
                       icono: IconosCafeteria.calendario,
+                      alTocar: widget.alNavegar == null
+                          ? null
+                          : () => widget.alNavegar!('menuDia'),
                     ),
                   ),
                   SizedBox(
@@ -110,6 +132,9 @@ class _PantallaAdministracionInicioState
                       titulo: 'Pedidos archivados',
                       subtitulo: '$_archivados conservados',
                       icono: IconosCafeteria.pedidos,
+                      alTocar: widget.alNavegar == null
+                          ? null
+                          : () => widget.alNavegar!('pedidos'),
                     ),
                   ),
                 ],

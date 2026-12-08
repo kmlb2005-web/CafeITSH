@@ -35,7 +35,14 @@ class _AplicacionCafeteriaState extends State<AplicacionCafeteria> {
   final RepositorioAsistenteIa _asistenteIa = RepositorioAsistenteIa();
   final RepositorioCaja _caja = RepositorioCaja();
   final RepositorioCocina _cocina = RepositorioCocina();
+  final GlobalKey<NavigatorState> _navegador = GlobalKey<NavigatorState>();
   bool _autenticado = Sesion.autenticado;
+
+  @override
+  void initState() {
+    super.initState();
+    Sesion.alExpirar = _alExpirarSesion;
+  }
 
   void _alAutenticarse() {
     setState(() => _autenticado = true);
@@ -48,8 +55,19 @@ class _AplicacionCafeteriaState extends State<AplicacionCafeteria> {
     setState(() => _autenticado = false);
   }
 
+  /// La sesión expiró en el backend (401): limpia el estado local, cierra
+  /// diálogos o pantallas apiladas y regresa a la bienvenida (spec 014, F7).
+  void _alExpirarSesion() {
+    if (!mounted) return;
+    _carrito.limpiar();
+    _avisos.limpiar();
+    _navegador.currentState?.popUntil((Route<dynamic> ruta) => ruta.isFirst);
+    setState(() => _autenticado = false);
+  }
+
   @override
   void dispose() {
+    if (Sesion.alExpirar == _alExpirarSesion) Sesion.alExpirar = null;
     _carrito.dispose();
     _avisos.dispose();
     super.dispose();
@@ -60,6 +78,7 @@ class _AplicacionCafeteriaState extends State<AplicacionCafeteria> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Cafetería ITSH',
+      navigatorKey: _navegador,
       theme: TemaCafeteria.tema(),
       home: _autenticado
           ? NavegacionPrincipal(

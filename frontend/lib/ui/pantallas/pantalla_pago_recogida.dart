@@ -7,7 +7,9 @@ import '../../modelos/formato.dart';
 import '../../modelos/pedido.dart';
 import '../../repositorios/repositorio_pedidos.dart';
 import '../tema.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
+import '../widgets/pasos_compra.dart';
 
 class PantallaPagoRecogida extends StatefulWidget {
   final Carrito carrito;
@@ -124,12 +126,15 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
         () =>
             _error = fallo.mensajeDeCampo('fechaHoraEntrega') ?? fallo.mensaje,
       );
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(
-        () => _error = _pedidoCreado == null
-            ? 'No se pudo crear el pedido.'
-            : 'No se pudo registrar el pago simulado.',
+        () => _error = mensajeDeError(
+          fallo,
+          _pedidoCreado == null
+              ? 'No se pudo crear el pedido.'
+              : 'No se pudo registrar el pago simulado.',
+        ),
       );
     } finally {
       if (mounted) setState(() => _procesando = false);
@@ -141,81 +146,82 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
     final subtotal = Formato.dinero(widget.carrito.subtotal);
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      appBar: AppBar(
-        leading: TextButton.icon(
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back_rounded, size: 20),
-          label: const Text('Volver'),
-          style: TextButton.styleFrom(
-            foregroundColor: TemaCafeteria.blanco,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+      body: Column(
+        children: <Widget>[
+          const EncabezadoPantalla(
+            titulo: 'Pago y recogida',
+            subtitulo: 'Elige la hora y confirma tu pedido',
+            ilustracion: ModuloIlustracion.pago,
           ),
-        ),
-        title: const Text('Pago y recogida'),
-      ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints restricciones) {
-            final ancho = restricciones.maxWidth;
-            final contenido = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                _pasos(2),
-                _aviso(),
-                const SizedBox(height: 20),
-                _horarios(),
-                if (_error != null) ...<Widget>[
-                  const SizedBox(height: 12),
-                  Row(
+          Expanded(
+            child: SafeArea(
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints restricciones) {
+                  final ancho = restricciones.maxWidth;
+                  final contenido = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      const Icon(
-                        IconosCafeteria.error,
-                        size: 18,
-                        color: TemaCafeteria.error,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _error!,
-                          style: const TextStyle(color: TemaCafeteria.error),
+                      const PasosCompra(activo: 2),
+                      _aviso(),
+                      const SizedBox(height: 20),
+                      _horarios(),
+                      if (_error != null) ...<Widget>[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: <Widget>[
+                            const Icon(
+                              IconosCafeteria.error,
+                              size: 18,
+                              color: TemaCafeteria.error,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(
+                                  color: TemaCafeteria.error,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton(
+                              onPressed: _procesando ? null : _confirmar,
+                              child: const Text('Reintentar'),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        onPressed: _procesando ? null : _confirmar,
-                        child: const Text('Reintentar'),
-                      ),
+                      ],
+                      const SizedBox(height: 24),
+                      _metodoPago(),
                     ],
-                  ),
-                ],
-                const SizedBox(height: 24),
-                _metodoPago(),
-              ],
-            );
-            if (ancho >= 900) {
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Expanded(flex: 3, child: contenido),
-                    const SizedBox(width: 24),
-                    SizedBox(width: 360, child: _resumen(subtotal)),
-                  ],
-                ),
-              );
-            }
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: <Widget>[
-                contenido,
-                const SizedBox(height: 12),
-                _resumen(subtotal),
-                const SizedBox(height: 100),
-              ],
-            );
-          },
-        ),
+                  );
+                  if (ancho >= 900) {
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(flex: 3, child: contenido),
+                          const SizedBox(width: 24),
+                          SizedBox(width: 360, child: _resumen(subtotal)),
+                        ],
+                      ),
+                    );
+                  }
+                  return ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: <Widget>[
+                      contenido,
+                      const SizedBox(height: 12),
+                      _resumen(subtotal),
+                      const SizedBox(height: 100),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
@@ -238,63 +244,15 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
               const SizedBox(height: 6),
               const Text(
                 'Pago simulado · tu pedido quedará Pagado',
-                style: TextStyle(fontSize: 12, color: TemaCafeteria.textoSuave),
+                style: TextStyle(
+                  fontSize: TemaCafeteria.textoEtiqueta,
+                  color: TemaCafeteria.textoSuave,
+                ),
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _pasos(int activo) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            _paso('Carrito', IconosCafeteria.carrito, activo >= 1),
-            const _LineaPaso(),
-            _paso('Pago', IconosCafeteria.pago, activo >= 2),
-            const _LineaPaso(),
-            _paso('Confirmación', IconosCafeteria.listo, activo >= 3),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _paso(String etiqueta, IconData icono, bool activo) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: activo ? TemaCafeteria.naranja : TemaCafeteria.acento,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            icono,
-            size: 18,
-            color: activo ? TemaCafeteria.blanco : TemaCafeteria.textoSuave,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          etiqueta,
-          style: TextStyle(
-            color: activo ? TemaCafeteria.azulMarino : TemaCafeteria.textoSuave,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
     );
   }
 
@@ -319,7 +277,7 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                     'Recogida en cafetería',
                     style: TextStyle(
                       color: TemaCafeteria.azulMarino,
-                      fontSize: 15,
+                      fontSize: TemaCafeteria.textoBoton,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -328,7 +286,7 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                     'Pide con al menos 10 minutos de anticipación. Recoges en el mostrador de la cafetería.',
                     style: TextStyle(
                       color: TemaCafeteria.textoSuave,
-                      fontSize: 13,
+                      fontSize: TemaCafeteria.textoAyuda,
                     ),
                   ),
                 ],
@@ -358,7 +316,7 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                   'Hora de recogida',
                   style: TextStyle(
                     color: TemaCafeteria.azulMarino,
-                    fontSize: 17,
+                    fontSize: TemaCafeteria.textoTitulo,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -436,7 +394,7 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
               'Método de pago',
               style: TextStyle(
                 color: TemaCafeteria.azulMarino,
-                fontSize: 17,
+                fontSize: TemaCafeteria.textoTitulo,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -482,7 +440,7 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                   'Resumen de compra',
                   style: TextStyle(
                     color: TemaCafeteria.azulMarino,
-                    fontSize: 17,
+                    fontSize: TemaCafeteria.textoTitulo,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -499,7 +457,7 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                         '${item.cantidad} × ${item.producto.nombre}',
                         style: const TextStyle(
                           color: TemaCafeteria.textoSuave,
-                          fontSize: 13,
+                          fontSize: TemaCafeteria.textoAyuda,
                         ),
                       ),
                     ),
@@ -507,7 +465,7 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                       Formato.dinero(item.subtotal),
                       style: const TextStyle(
                         color: TemaCafeteria.azulMarino,
-                        fontSize: 13,
+                        fontSize: TemaCafeteria.textoAyuda,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -529,7 +487,7 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                     'Total',
                     style: TextStyle(
                       color: TemaCafeteria.azulMarino,
-                      fontSize: 18,
+                      fontSize: TemaCafeteria.textoTituloMediano,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -537,7 +495,7 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                     subtotal,
                     style: const TextStyle(
                       color: TemaCafeteria.naranja,
-                      fontSize: 18,
+                      fontSize: TemaCafeteria.textoTituloMediano,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -548,14 +506,5 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
         ),
       ),
     );
-  }
-}
-
-class _LineaPaso extends StatelessWidget {
-  const _LineaPaso();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(width: 28, height: 2, color: TemaCafeteria.borde);
   }
 }

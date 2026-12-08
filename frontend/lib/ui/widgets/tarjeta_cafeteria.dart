@@ -6,6 +6,10 @@ class TarjetaCafeteria extends StatelessWidget {
   final String? titulo;
   final String? subtitulo;
   final IconData? icono;
+
+  /// Contenido alternativo para el espacio del icono (spec 013): por
+  /// ejemplo la miniatura de la imagen de un producto.
+  final Widget? contenidoIcono;
   final Widget? child;
   final Widget? trailing;
   final VoidCallback? alTocar;
@@ -17,6 +21,7 @@ class TarjetaCafeteria extends StatelessWidget {
     this.titulo,
     this.subtitulo,
     this.icono,
+    this.contenidoIcono,
     this.child,
     this.trailing,
     this.alTocar,
@@ -35,7 +40,7 @@ class TarjetaCafeteria extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
-              if (icono != null) ...<Widget>[
+              if (icono != null || contenidoIcono != null) ...<Widget>[
                 Container(
                   width: 48,
                   height: 48,
@@ -45,11 +50,14 @@ class TarjetaCafeteria extends StatelessWidget {
                         : colorIcono!.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(
-                    icono,
-                    color: colorIcono ?? TemaCafeteria.naranja,
-                    size: 26,
-                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child:
+                      contenidoIcono ??
+                      Icon(
+                        icono,
+                        color: colorIcono ?? TemaCafeteria.naranja,
+                        size: 26,
+                      ),
                 ),
                 const SizedBox(width: 14),
               ],
@@ -63,7 +71,7 @@ class TarjetaCafeteria extends StatelessWidget {
                         titulo!,
                         style: const TextStyle(
                           color: TemaCafeteria.azulMarino,
-                          fontSize: 16,
+                          fontSize: TemaCafeteria.textoSubtitulo,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -73,7 +81,7 @@ class TarjetaCafeteria extends StatelessWidget {
                         subtitulo!,
                         style: const TextStyle(
                           color: TemaCafeteria.textoSuave,
-                          fontSize: 13,
+                          fontSize: TemaCafeteria.textoAyuda,
                         ),
                       ),
                     ],

@@ -10,6 +10,8 @@ public record RespuestaProducto(
         boolean activo,
         boolean especial,
         boolean disponible,
-        RespuestaCategoriaResumen categoria
+        RespuestaCategoriaResumen categoria,
+        /** Nombre del archivo de imagen subido (spec 013); null si no tiene. */
+        String imagen
 ) {
 }

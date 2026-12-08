@@ -8,6 +8,9 @@ class Producto {
   final bool activo;
   final bool especial;
 
+  /// Nombre del archivo de imagen subido (spec 013); null si no tiene.
+  final String? imagen;
+
   const Producto({
     required this.id,
     required this.nombre,
@@ -17,6 +20,7 @@ class Producto {
     required this.categoria,
     this.activo = true,
     this.especial = false,
+    this.imagen,
   });
 
   factory Producto.desdeJson(Map<String, dynamic> datos) {
@@ -33,6 +37,7 @@ class Producto {
       categoria: nombreCategoria,
       activo: datos['activo'] as bool? ?? true,
       especial: datos['especial'] as bool? ?? false,
+      imagen: datos['imagen']?.toString(),
     );
   }
 

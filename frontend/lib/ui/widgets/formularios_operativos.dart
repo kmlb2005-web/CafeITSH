@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../core/plataforma/seleccion_imagen.dart';
 import '../../core/red/excepciones.dart';
 import '../../modelos/categoria_admin.dart';
+import '../../modelos/imagen_elegida.dart';
 import '../../modelos/pedido.dart';
 import '../../modelos/producto_admin.dart';
 import '../../modelos/usuario.dart';
 import '../tema.dart';
+import 'imagen_producto.dart';
 
 Future<void> mostrarFormulario({
   required BuildContext context,
@@ -15,17 +18,23 @@ Future<void> mostrarFormulario({
   return showDialog<void>(
     context: context,
     builder: (BuildContext contexto) {
+      void cerrarDialogo() {
+        final navegador = Navigator.of(contexto);
+        if (navegador.canPop()) navegador.pop();
+      }
+
       return StatefulBuilder(
         builder:
             (BuildContext contextoDialogo, void Function(void Function()) _) {
               return AlertDialog(
                 title: Text(titulo),
-                content: SingleChildScrollView(
-                  child: contenido(() {
-                    final navegador = Navigator.of(contexto);
-                    if (navegador.canPop()) navegador.pop();
-                  }),
-                ),
+                content: SingleChildScrollView(child: contenido(cerrarDialogo)),
+                actions: <Widget>[
+                  TextButton(
+                    onPressed: cerrarDialogo,
+                    child: const Text('Cerrar'),
+                  ),
+                ],
               );
             },
       );
@@ -118,8 +127,15 @@ class _FormularioCategoriaState extends State<FormularioCategoria> {
       });
     } on ExcepcionApi catch (fallo) {
       if (mounted) setState(() => _error = fallo.mensaje);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'No se pudo guardar la categoría.');
+    } catch (fallo) {
+      if (mounted) {
+        setState(
+          () => _error = mensajeDeError(
+            fallo,
+            'No se pudo guardar la categoría.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -129,13 +145,19 @@ class _FormularioCategoriaState extends State<FormularioCategoria> {
 class FormularioProducto extends StatefulWidget {
   final List<CategoriaAdmin> categorias;
   final ProductoAdmin? producto;
-  final Future<void> Function(Map<String, dynamic> datos) alGuardar;
+  final Future<void> Function(Map<String, dynamic> datos, ImagenElegida? imagen)
+  alGuardar;
+
+  /// Selector de archivo inyectable para pruebas; por defecto el de la
+  /// plataforma (spec 013).
+  final Future<ImagenElegida?> Function()? alElegirImagen;
 
   const FormularioProducto({
     super.key,
     required this.categorias,
     this.producto,
     required this.alGuardar,
+    this.alElegirImagen,
   });
 
   @override
@@ -152,6 +174,10 @@ class _FormularioProductoState extends State<FormularioProducto> {
   late bool _especial;
   String? _error;
   bool _guardando = false;
+
+  /// Imagen elegida (aún sin subir): se sube después de guardar el
+  /// producto, cuando ya existe su id (spec 013).
+  ImagenElegida? _imagen;
 
   @override
   void initState() {
@@ -234,6 +260,93 @@ class _FormularioProductoState extends State<FormularioProducto> {
               : (bool valor) => setState(() => _especial = valor),
           title: const Text('Producto especial'),
         ),
+        const SizedBox(height: 12),
+        const Divider(height: 1),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            ClipRRect(
+              borderRadius: const BorderRadius.all(
+                Radius.circular(TemaCafeteria.radioPequeno),
+              ),
+              child: SizedBox(
+                width: 72,
+                height: 72,
+                child: _imagen != null
+                    ? Image.memory(
+                        _imagen!.bytes,
+                        fit: BoxFit.cover,
+                        errorBuilder:
+                            (
+                              BuildContext context,
+                              Object error,
+                              StackTrace? pista,
+                            ) {
+                              return const ColoredBox(
+                                color: TemaCafeteria.acento,
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  color: TemaCafeteria.textoSuave,
+                                ),
+                              );
+                            },
+                      )
+                    : ImagenProducto(
+                        productoId: widget.producto?.id ?? 0,
+                        imagen: widget.producto?.imagen,
+                      ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text(
+                    'Imagen del producto',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: TemaCafeteria.azulMarino,
+                      fontSize: TemaCafeteria.textoCuerpo,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _imagen != null
+                        ? 'Vista previa: ${_imagen!.nombre}'
+                        : (widget.producto?.imagen != null
+                              ? 'Imagen actual. Al guardar se reemplaza.'
+                              : 'Sin imagen. JPG, PNG, WebP o GIF hasta 2 MB.'),
+                    style: const TextStyle(
+                      color: TemaCafeteria.textoSuave,
+                      fontSize: TemaCafeteria.textoEtiqueta,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: <Widget>[
+                      OutlinedButton.icon(
+                        key: const Key('elegir-imagen-producto'),
+                        onPressed: _guardando ? null : _elegirImagen,
+                        icon: const Icon(Icons.image_outlined, size: 18),
+                        label: const Text('Elegir imagen'),
+                      ),
+                      if (_imagen != null)
+                        TextButton(
+                          onPressed: _guardando
+                              ? null
+                              : () => setState(() => _imagen = null),
+                          child: const Text('Quitar'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         if (_error != null) _mensaje(_error!),
         const SizedBox(height: 8),
         Align(
@@ -287,14 +400,66 @@ class _FormularioProductoState extends State<FormularioProducto> {
         'especial': _especial,
         'disponible': _disponible,
         'categoriaId': _categoriaId,
-      });
+      }, _imagen);
     } on ExcepcionApi catch (fallo) {
       if (mounted) setState(() => _error = fallo.mensaje);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'No se pudo guardar el producto.');
+    } catch (fallo) {
+      if (mounted) {
+        setState(
+          () =>
+              _error = mensajeDeError(fallo, 'No se pudo guardar el producto.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
+  }
+
+  /// Selecciona el archivo desde el equipo, valida tipo y tamaño en el
+  /// cliente (el backend vuelve a validar) y guarda la vista previa.
+  Future<void> _elegirImagen() async {
+    final ImagenElegida? seleccion;
+    try {
+      seleccion = await (widget.alElegirImagen ?? elegirImagen)();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'No se pudo abrir el selector de archivos.');
+      }
+      return;
+    }
+    if (!mounted) return;
+    if (seleccion == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'La selección de imágenes está disponible en la versión web.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    const tiposPermitidos = <String>{
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+    };
+    if (!tiposPermitidos.contains(seleccion.tipoEfectivo)) {
+      setState(
+        () =>
+            _error = 'Tipo de archivo no permitido. Usa JPG, PNG, WebP o GIF.',
+      );
+      return;
+    }
+    if (seleccion.bytes.length > 2 * 1024 * 1024) {
+      setState(() => _error = 'La imagen no puede superar 2 MB.');
+      return;
+    }
+    setState(() {
+      _error = null;
+      _imagen = seleccion;
+    });
   }
 
   bool _dosDecimales(String valor) {
@@ -437,8 +602,13 @@ class _FormularioUsuarioState extends State<FormularioUsuario> {
       await widget.alGuardar(datos);
     } on ExcepcionApi catch (fallo) {
       if (mounted) setState(() => _error = fallo.mensaje);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'No se pudo guardar el usuario.');
+    } catch (fallo) {
+      if (mounted) {
+        setState(
+          () =>
+              _error = mensajeDeError(fallo, 'No se pudo guardar el usuario.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -545,8 +715,8 @@ class _FormularioPagoState extends State<FormularioPago> {
     } on ExcepcionApi catch (fallo) {
       if (mounted) setState(() => _error = fallo.mensaje);
       widget.alFallar?.call(fallo.mensaje);
-    } catch (_) {
-      const mensaje = 'No se pudo registrar el pago.';
+    } catch (fallo) {
+      final mensaje = mensajeDeError(fallo, 'No se pudo registrar el pago.');
       if (mounted) setState(() => _error = mensaje);
       widget.alFallar?.call(mensaje);
     } finally {
@@ -663,8 +833,13 @@ class _FormularioCancelacionState extends State<FormularioCancelacion> {
       });
     } on ExcepcionApi catch (fallo) {
       if (mounted) setState(() => _error = fallo.mensaje);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'No se pudo cancelar el pedido.');
+    } catch (fallo) {
+      if (mounted) {
+        setState(
+          () =>
+              _error = mensajeDeError(fallo, 'No se pudo cancelar el pedido.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -743,8 +918,13 @@ class _FormularioCancelacionClienteState
       await widget.alCancelar(<String, dynamic>{'motivoCancelacion': motivo});
     } on ExcepcionApi catch (fallo) {
       if (mounted) setState(() => _error = fallo.mensaje);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'No se pudo cancelar el pedido.');
+    } catch (fallo) {
+      if (mounted) {
+        setState(
+          () =>
+              _error = mensajeDeError(fallo, 'No se pudo cancelar el pedido.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -756,7 +936,10 @@ Widget _mensaje(String texto) {
     padding: const EdgeInsets.only(top: 8),
     child: Text(
       texto,
-      style: const TextStyle(color: TemaCafeteria.error, fontSize: 13),
+      style: const TextStyle(
+        color: TemaCafeteria.error,
+        fontSize: TemaCafeteria.textoAyuda,
+      ),
     ),
   );
 }

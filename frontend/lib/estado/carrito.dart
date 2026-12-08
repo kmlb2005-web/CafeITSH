@@ -38,6 +38,11 @@ class Carrito with ChangeNotifier {
     notifyListeners();
   }
 
+  void eliminar(int productoId) {
+    _items.removeWhere((item) => item.producto.id == productoId);
+    notifyListeners();
+  }
+
   void agregarItemsDePedido(Pedido pedido) {
     for (final item in pedido.items) {
       agregar(

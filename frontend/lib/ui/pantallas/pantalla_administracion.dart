@@ -3,16 +3,19 @@ import 'package:flutter/material.dart';
 import '../../core/red/excepciones.dart';
 import '../../modelos/categoria_admin.dart';
 import '../../modelos/formato.dart';
+import '../../modelos/imagen_elegida.dart';
 import '../../modelos/producto_admin.dart';
 import '../../modelos/usuario.dart';
 import '../../repositorios/repositorio_administracion.dart';
 import '../../repositorios/repositorio_asistente_ia.dart';
 import '../widgets/asistente_ia_admin.dart';
 import '../tema.dart';
-import '../widgets/encabezado_rol.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/formularios_operativos.dart';
 import '../widgets/iconos_cafeteria.dart';
+import '../widgets/imagen_producto.dart';
 import '../widgets/panel_estado.dart';
+import '../widgets/pestanas_azules.dart';
 import '../widgets/tarjeta_cafeteria.dart';
 
 class PantallaAdministracion extends StatefulWidget {
@@ -75,10 +78,13 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
         _error = fallo.mensaje;
         _cargando = false;
       });
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo cargar la información de administración.';
+        _error = mensajeDeError(
+          fallo,
+          'No se pudo cargar la información de administración.',
+        );
         _cargando = false;
       });
     }
@@ -90,8 +96,8 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
       await _cargar();
     } on ExcepcionApi catch (fallo) {
       _avisar(fallo.mensaje);
-    } catch (_) {
-      _avisar('No se pudo completar la operación.');
+    } catch (fallo) {
+      _avisar(mensajeDeError(fallo, 'No se pudo completar la operación.'));
     }
   }
 
@@ -170,17 +176,43 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
       contenido: (VoidCallback cerrar) => FormularioProducto(
         categorias: _categorias,
         producto: producto,
-        alGuardar: (Map<String, dynamic> datos) async {
+        alGuardar: (Map<String, dynamic> datos, ImagenElegida? imagen) async {
           if (producto == null) {
-            await widget.repositorio.crearProducto(datos);
+            final creado = await widget.repositorio.crearProducto(datos);
+            await _subirImagen(creado.id, imagen, 'Producto creado');
           } else {
             await widget.repositorio.actualizarProducto(producto.id, datos);
+            await _subirImagen(producto.id, imagen, 'Cambios guardados');
           }
           await _cargar();
           if (mounted) cerrar();
         },
       ),
     );
+  }
+
+  /// Sube la imagen elegida después de guardar el producto (spec 013).
+  /// Si la subida falla, el producto ya quedó guardado: se informa sin
+  /// descartar los cambios.
+  Future<void> _subirImagen(
+    int productoId,
+    ImagenElegida? imagen,
+    String exito,
+  ) async {
+    if (imagen == null) return;
+    try {
+      await widget.repositorio.subirImagenProducto(
+        productoId: productoId,
+        imagen: imagen,
+      );
+    } on ExcepcionApi catch (fallo) {
+      _avisar('$exito, pero la imagen no se pudo subir: ${fallo.mensaje}');
+    } catch (fallo) {
+      _avisar(
+        '$exito, pero la imagen no se pudo subir: '
+        '${mensajeDeError(fallo, 'No se pudo conectar con el servidor.')}',
+      );
+    }
   }
 
   Future<void> _usuario(Usuario? usuario) async {
@@ -206,46 +238,57 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(92),
-        child: EncabezadoRol(
-          titulo: 'Administración',
-          icono: IconosCafeteria.administracion,
-          alCerrarSesion: widget.alCerrarSesion,
-        ),
-      ),
       body: DefaultTabController(
         length: 4,
         child: Column(
           children: <Widget>[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
+            EncabezadoPantalla(
+              titulo: 'Administración',
+              subtitulo:
                   'Administra catálogos, usuarios y consulta el asistente IA.',
-                  style: TextStyle(
-                    color: TemaCafeteria.textoSuave,
-                    fontSize: 13,
+              ilustracion: ModuloIlustracion.administracion,
+              acciones: <Widget>[
+                if (widget.alCerrarSesion != null)
+                  IconButton(
+                    onPressed: widget.alCerrarSesion,
+                    icon: const Icon(IconosCafeteria.cerrarSesion),
+                    tooltip: 'Cerrar sesión',
                   ),
-                ),
-              ),
-            ),
-            const TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: <Widget>[
-                Tab(text: 'Categorías'),
-                Tab(text: 'Productos'),
-                Tab(text: 'Usuarios'),
-                Tab(text: 'Asistente IA'),
               ],
+            ),
+            PestanasAzules(
+              child: TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                labelColor: TemaCafeteria.blanco,
+                unselectedLabelColor: TemaCafeteria.blanco.withValues(
+                  alpha: 0.68,
+                ),
+                indicatorColor: TemaCafeteria.naranja,
+                indicatorWeight: 3,
+                dividerColor: Colors.transparent,
+                labelStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+                tabs: const <Widget>[
+                  Tab(text: 'Categorías'),
+                  Tab(text: 'Productos'),
+                  Tab(text: 'Usuarios'),
+                  Tab(text: 'Asistente IA'),
+                ],
+              ),
             ),
             Expanded(
               child: PanelEstado(
                 cargando: _cargando,
                 error: _error,
                 mensajeVacio: '',
+                alReintentar: _error == null ? null : _cargar,
                 child: LayoutBuilder(
                   builder:
                       (BuildContext context, BoxConstraints restricciones) {
@@ -361,6 +404,13 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
                 ? null
                 : producto.categoriaNombre,
             icono: IconosCafeteria.producto,
+            contenidoIcono: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: ImagenProducto(
+                productoId: producto.id,
+                imagen: producto.imagen,
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -373,7 +423,7 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
                       Formato.dinero(producto.precio),
                       style: const TextStyle(
                         color: TemaCafeteria.azulMarino,
-                        fontSize: 14,
+                        fontSize: TemaCafeteria.textoCuerpo,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -383,7 +433,7 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
                         color: producto.activo
                             ? TemaCafeteria.exito
                             : TemaCafeteria.textoSuave,
-                        fontSize: 12,
+                        fontSize: TemaCafeteria.textoEtiqueta,
                       ),
                     ),
                   ],
@@ -436,7 +486,7 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
                       usuario.rolVisible,
                       style: const TextStyle(
                         color: TemaCafeteria.naranja,
-                        fontSize: 12,
+                        fontSize: TemaCafeteria.textoEtiqueta,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -446,32 +496,41 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
                         color: usuario.activo
                             ? TemaCafeteria.exito
                             : TemaCafeteria.textoSuave,
-                        fontSize: 12,
+                        fontSize: TemaCafeteria.textoEtiqueta,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                _acciones(
-                  editar: () => _usuario(usuario),
-                  cambiarEstado: () => _ejecutar(
-                    () => widget.repositorio.actualizarUsuario(
-                      usuario.id,
-                      <String, dynamic>{
-                        'nombre': usuario.nombre,
-                        'correo': usuario.correo,
-                        'rol': usuario.rol,
-                        'activo': !usuario.activo,
-                      },
+                if (usuario.rol == 'CAJA' || usuario.rol == 'COCINA')
+                  _acciones(
+                    editar: () => _usuario(usuario),
+                    cambiarEstado: () => _ejecutar(
+                      () => widget.repositorio.actualizarUsuario(
+                        usuario.id,
+                        <String, dynamic>{
+                          'nombre': usuario.nombre,
+                          'correo': usuario.correo,
+                          'rol': usuario.rol,
+                          'activo': !usuario.activo,
+                        },
+                      ),
+                    ),
+                    activo: usuario.activo,
+                    eliminar: _correosProtegidos.contains(usuario.correo)
+                        ? null
+                        : () => _eliminarUsuario(usuario),
+                    etiquetaActiva: 'Desactivar',
+                    etiquetaInactiva: 'Activar usuario',
+                  )
+                else
+                  const Text(
+                    'No administrable desde este panel',
+                    style: TextStyle(
+                      color: TemaCafeteria.textoSuave,
+                      fontSize: TemaCafeteria.textoEtiqueta,
                     ),
                   ),
-                  activo: usuario.activo,
-                  eliminar: _correosProtegidos.contains(usuario.correo)
-                      ? null
-                      : () => _eliminarUsuario(usuario),
-                  etiquetaActiva: 'Desactivar',
-                  etiquetaInactiva: 'Activar usuario',
-                ),
               ],
             ),
           ),

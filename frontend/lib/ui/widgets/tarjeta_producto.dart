@@ -4,6 +4,7 @@ import '../../modelos/formato.dart';
 import '../../modelos/producto.dart';
 import '../tema.dart';
 import 'iconos_cafeteria.dart';
+import 'imagen_producto.dart';
 
 class TarjetaProducto extends StatelessWidget {
   final Producto producto;
@@ -20,22 +21,19 @@ class TarjetaProducto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
           children: <Widget>[
-            Container(
-              width: 64,
-              height: 64,
-              decoration: const BoxDecoration(
-                color: TemaCafeteria.acento,
-                borderRadius: BorderRadius.all(Radius.circular(14)),
-              ),
-              child: const Icon(
-                IconosCafeteria.producto,
-                color: TemaCafeteria.naranja,
-                size: 34,
+            ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(14)),
+              child: SizedBox(
+                width: 64,
+                height: 64,
+                child: ImagenProducto(
+                  productoId: producto.id,
+                  imagen: producto.imagen,
+                ),
               ),
             ),
             const SizedBox(width: 14),
@@ -57,7 +55,7 @@ class TarjetaProducto extends StatelessWidget {
                           producto.nombre,
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 16,
+                            fontSize: TemaCafeteria.textoSubtitulo,
                             color: TemaCafeteria.azulMarino,
                           ),
                         ),
@@ -68,7 +66,7 @@ class TarjetaProducto extends StatelessWidget {
                       producto.nombre,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 16,
+                        fontSize: TemaCafeteria.textoSubtitulo,
                         color: TemaCafeteria.azulMarino,
                       ),
                     ),
@@ -81,14 +79,19 @@ class TarjetaProducto extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: TemaCafeteria.textoSuave,
-                      fontSize: 13,
+                      fontSize: TemaCafeteria.textoAyuda,
                     ),
                   ),
                   const SizedBox(height: 6),
                   if (producto.especial)
                     const Padding(
                       padding: EdgeInsets.only(bottom: 6),
-                      child: Chip(label: Text('Especial')),
+                      child: Chip(
+                        label: Text(
+                          'Especial',
+                          style: TextStyle(color: TemaCafeteria.naranja),
+                        ),
+                      ),
                     ),
                   if (!producto.sePuedeVender)
                     const Padding(
@@ -100,7 +103,7 @@ class TarjetaProducto extends StatelessWidget {
                     style: const TextStyle(
                       color: TemaCafeteria.azulMarino,
                       fontWeight: FontWeight.w800,
-                      fontSize: 15,
+                      fontSize: TemaCafeteria.textoBoton,
                     ),
                   ),
                 ],

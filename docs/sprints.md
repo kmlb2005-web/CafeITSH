@@ -182,3 +182,66 @@ Así cualquier sesión futura (o el equipo) ve de un vistazo qué se hizo, en qu
 - **Frontend:** `AsistenteIaAdmin` en Inicio y pesta?a `Asistente IA` en Administraci?n; repositorio/modelos IA; mensajes y codificaci?n UTF-8 corregidos.
 - **Verificaci?n (agente):** backend `mvnw.cmd -q test` con `DB_PASSWORD` y `JWT_SECRET` ? **174 pruebas, 0 fallos, 0 errores**. Frontend `dart format lib test`, `flutter analyze` (sin issues), `flutter test` (**47 pruebas en verde**).
 - **Pendientes:** reiniciar backend para cargar el cliente OpenRouter nuevo; prueba manual con `OPENROUTER_API_KEY` real.
+
+---
+
+## Sprint 7 — Rediseño e implementación de interfaces responsivas (06/12/2026) ✅ completado
+
+- **Objetivo:** mejorar la experiencia visual y de usuario mediante interfaces modernas, responsivas y coherentes con la identidad gráfica existente, respetando las funcionalidades previamente definidas, e incorporando la administración de imágenes de los elementos del menú.
+- **Spec asociada:** `specs/013-rediseño-interfaces-responsivas/spec.md` (aprobada el 06/12/2026). **Historias de usuario, tareas con su estado, dependencias, entregables y criterios de aceptación viven en esa spec.**
+- **Base visual:** solo la paleta/identidad actuales de `docs/DESIGN.md`. Los PDFs de pantallas y los borradores previos de interfaces quedan **descartados** como referencia (decisión del usuario del 06/12/2026).
+- **Mecanismo de imágenes:** **carga de archivo (upload)** — decisión del usuario del 06/12/2026; sustituye al enfoque por URL anotado en el Sprint 1. Implica migración `V6` nueva (columna `productos.imagen`), `POST /api/productos/{id}/imagen` (ADMIN, multipart) y `GET /api/imagenes/productos/{id}` (público).
+- **Depende de:** Sprints 0–6 y ampliaciones 009–012. Siguen vigentes `specs/009-operacion-por-rol/spec.md`, `specs/010-limpieza-y-crud-eliminacion/spec.md` y `specs/011-disposicion-interfaz-por-rol/spec.md` (disposición por rol: cliente móvil, internos escritorio, bienvenida responsiva).
+- **Fuera de alcance:** cambios en reglas de negocio, estados/transiciones, roles, JWT o endpoints existentes (salvo el campo `imagen` documentado en la spec); dependencias nuevas (`file_picker` pendiente para móvil); uso de los PDFs como referencia; commits o pushes.
+- **Estado:** **completado y verificado el 06/12/2026**. Las seis historias (HU-01…HU-06) quedaron *Verificadas* en `specs/013-rediseño-interfaces-responsivas/spec.md` tras ejecutar y validar sus pruebas: backend 195 pruebas + `mvnw.cmd package` BUILD SUCCESS; frontend `dart format .`, `flutter analyze` sin issues, 66 pruebas, `flutter build web` OK, HTTP 200 en `:5173` y E2E manual de imágenes con 13 chequeos (subida, servido público, 404, 400 tipo, 401 sin token, 403 CLIENTE, reemplazo y menú). Sin commit ni push (pendiente de autorización); revisión visual humana recomendada.
+- **Criterio de cierre:** `mvnw.cmd test` y `mvnw.cmd package` en verde; `dart format .`, `flutter analyze`, `flutter test`, `flutter build web` y HTTP 200 en `:5173`; verificación manual de carga de imagen y responsividad; `docs/endpoints-api.md` actualizado; sección de cierre en `docs/bitacora-desarrollo.md` y estado sincronizado en `AGENTS.md`.
+
+---
+
+## Sprint 8 — Corrección y mejora integral de las interfaces (06/12/2026) 🔄 en curso
+
+- **Objetivo:** revisión integral de todas las interfaces: corregir diseño visual (proporciones, espaciados, jerarquía, consistencia), verificar y corregir el funcionamiento real de botones, formularios, enlaces, búsqueda y mensajes contra el backend, y garantizar responsividad y comportamiento como PWA en escritorio y móvil, evaluando cada pantalla en las tres condiciones: diseño, funcionalidad y responsividad.
+- **Spec asociada:** `specs/014-correccion-mejora-integral-interfaces/spec.md` (aprobada el 06/12/2026). **Historias de usuario, tareas con su estado, dependencias, entregables y criterios de aceptación viven en esa spec.**
+- **Origen:** sección "9. Corrección y mejora integral de las interfaces" del requerimiento del usuario.
+- **Decisiones aprobadas (06/12/2026):** organización **Sprint 8 + spec 014** (el Sprint 7/spec 013 queda intacto); **conservar la paleta actual** de `docs/DESIGN.md` (confirmada por el usuario como la gama de los PDFs); corrección real de fallas sin ocultarlas ni usar datos ficticios; backend solo para bugs reales informados previamente; sin dependencias nuevas; PWA sin modo offline (fuera de alcance); sin commits ni pushes.
+- **Alcance:** `frontend/lib/**`, `frontend/test/**`, `frontend/web/` (`manifest.json`, `index.html`), `backend/` solo si aparece un bug real, y documentación (incluida la matriz `docs/auditoria-interfaz-sprint8.md`).
+- **Fuera de alcance:** funcionalidades nuevas (la de imágenes ya está en el Sprint 7), cambios de paleta, reglas de negocio, estados/transiciones, roles, JWT o contratos, migraciones, dependencias, modo offline y commits.
+- **Depende de:** Sprints 0–7 y ampliaciones 009–013. Siguen vigentes `specs/009-operacion-por-rol/spec.md`, `specs/010-limpieza-y-crud-eliminacion/spec.md` y `specs/011-disposicion-interfaz-por-rol/spec.md`.
+- **Estado:** **implementado y verificado el 06/12/2026** (HU-01 y HU-03 *Verificadas*; HU-02/HU-04 en curso con la E2E manual en navegador pendiente). Frontend: `dart format .`, `flutter analyze` sin issues, **74 pruebas en verde**, `flutter build web` OK y HTTP 200 en `:5173`; backend: **195 pruebas en verde** y `mvnw.cmd package` BUILD SUCCESS. Auditoría y resultados en `docs/auditoria-interfaz-sprint8.md`. Sin commit ni push.
+
+---
+
+## Sprint 9 — Rediseño visual integral del módulo Caja (07/12/2026) ✅ completado y verificado (sin commit)
+
+- **Objetivo:** mejorar visualmente el módulo Caja (rol CAJA) con una disposición de escritorio real: catálogo y pedido actual en dos paneles, barra fija en anchos menores, tarjetas de producto, Cobrar y Corte jerarquizadas, y microdetalles consistentes.
+- **Spec asociada:** `specs/016-rediseno-visual-caja/spec.md` (aprobada por el usuario el 07/12/2026 con el plan presentado en el chat). **Historias de usuario, tareas y criterios viven en esa spec.**
+- **Base:** identidad azul de Caja de la spec 015 y paleta de `docs/DESIGN.md`; disposición de escritorio de la spec 011.
+- **Alcance:** solo presentación del frontend (`pantalla_caja.dart`, `control_cantidad.dart`, tokens de `tema.dart`, pruebas y documentación). Sin cambios de lógica, cálculos, repositorios, backend, contratos ni migraciones.
+- **Fuera de alcance:** nuevas funcionalidades, dependencias, datos de MySQL, commits o pushes.
+- **Depende de:** Sprints 0–8 y ampliaciones 009–015.
+- **Estado:** **completado y verificado el 07/12/2026** con autorización del usuario para el cierre. Frontend: `dart format .` sin cambios pendientes, `flutter analyze` sin issues, **97 pruebas en verde** (87 previas + 10 nuevas) y `flutter build web` OK. Sin commit ni push.
+- **Pendiente:** revisión visual humana y commit/push autorizados.
+
+---
+
+## Sprint 10 — Mejora integral del panel Caja (07/12/2026) ✅ completado y verificado (sin commit)
+
+- **Objetivo:** corregir la inconsistencia del total frente al pedido enviado, mostrar siempre el pedido real, mejorar la búsqueda y los reintentos, agregar búsqueda/orden y detalle a Cobrar, consultar el Corte por fecha y mostrar la imagen del producto en el catálogo.
+- **Spec asociada:** `specs/017-mejora-panel-caja/spec.md` (aprobada por el usuario el 07/12/2026 con la respuesta «hazlo» al plan recomendado). **Historias, tareas y criterios viven en esa spec.**
+- **Alcance autorizado:** Fase A (A1–A4), B1, B2, B3 y C1 del plan presentado en el chat.
+- **Fuera de alcance:** B4 (atajos), B5 (clientes frecuentes), C2–C5; backend, contratos, migraciones, datos de MySQL, dependencias, commits o pushes.
+- **Depende de:** Sprints 0–9 y ampliaciones 009–016.
+- **Estado:** **completado y verificado el 07/12/2026** (cierre autorizado por el usuario). `caja_sprint10_test.dart` → 11 pruebas en verde; suite completa del frontend 122 pruebas en verde, `flutter analyze` sin issues y `flutter build web` OK. Sin commit previo; se sube junto con los cambios acumulados.
+- **Pendiente:** revisión visual humana.
+
+---
+
+## Sprint 11 — App del cliente y web para los roles internos (07/12/2026) ✅ completado y verificado (sin commit)
+
+- **Objetivo:** con un solo proyecto Flutter, generar la app del CLIENTE (APK Android con orientación vertical fija y PWA instalable) y la web interna para ADMIN, CAJA y COCINA, con acceso estricto por plataforma.
+- **Spec asociada:** `specs/018-app-cliente-web-internos/spec.md` (aprobada el 07/12/2026 con «implementa los cambios»).
+- **Alcance:** frontend Flutter, configuración de compilación Android y documentación. Sin cambios de backend, contratos, roles ni reglas de negocio.
+- **Fuera de alcance:** firma de producción, iconos, publicación en Play Store, despliegue real de los builds web y persistencia de la sesión.
+- **Depende de:** Sprints 0–10 y ampliaciones 009–017.
+- **Estado:** **completado y verificado el 07/12/2026**. Frontend: `dart format .`, `flutter analyze` sin issues, **122 pruebas en verde**, `flutter build web` con `MODO_APP=panel` y `MODO_APP=cliente`, y `flutter build apk --debug` OK (`app-debug.apk`). Sin commit ni push.
+- **Pendiente:** probar el APK en emulador/dispositivo contra el backend, aceptar licencias Android, firma de producción, iconos y publicación; despliegue real de los dos builds web; revisión visual humana.

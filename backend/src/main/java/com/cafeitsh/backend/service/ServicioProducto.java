@@ -29,10 +29,13 @@ public class ServicioProducto {
 
     private final ProductoRepository productos;
     private final CategoriaRepository categorias;
+    private final ServicioImagenProducto imagenes;
 
-    public ServicioProducto(ProductoRepository productos, CategoriaRepository categorias) {
+    public ServicioProducto(ProductoRepository productos, CategoriaRepository categorias,
+                            ServicioImagenProducto imagenes) {
         this.productos = productos;
         this.categorias = categorias;
+        this.imagenes = imagenes;
     }
 
     @Transactional(readOnly = true)
@@ -104,7 +107,10 @@ public class ServicioProducto {
             throw new ExcepcionNegocio(
                     "No se puede eliminar un producto usado en pedidos o en el menú del día", 409);
         }
+        String imagen = producto.getImagen();
         productos.delete(producto);
+        // Borrado físico del archivo de imagen (spec 013): best-effort.
+        imagenes.borrarImagen(imagen);
     }
 
     /**
@@ -142,6 +148,7 @@ public class ServicioProducto {
                 producto.isActivo(),
                 producto.isEspecial(),
                 producto.isDisponible(),
-                new RespuestaCategoriaResumen(categoria.getId(), categoria.getNombre()));
+                new RespuestaCategoriaResumen(categoria.getId(), categoria.getNombre()),
+                producto.getImagen());
     }
 }

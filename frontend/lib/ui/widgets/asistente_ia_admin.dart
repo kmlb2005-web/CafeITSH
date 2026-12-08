@@ -179,12 +179,16 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
                           color: esUsuario
                               ? TemaCafeteria.naranja.withValues(alpha: 0.12)
                               : TemaCafeteria.fondo,
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            TemaCafeteria.radioPequeno,
+                          ),
                           border: Border.all(color: TemaCafeteria.borde),
                         ),
                         child: Text(
                           m.contenido,
-                          style: const TextStyle(fontSize: 13),
+                          style: const TextStyle(
+                            fontSize: TemaCafeteria.textoAyuda,
+                          ),
                         ),
                       ),
                     );
@@ -196,7 +200,10 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
                     _errorChat!,
-                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                    style: const TextStyle(
+                      color: TemaCafeteria.error,
+                      fontSize: TemaCafeteria.textoEtiqueta,
+                    ),
                   ),
                 ),
               const SizedBox(height: 8),
@@ -235,7 +242,7 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
             resumen.nota,
             style: const TextStyle(
               color: TemaCafeteria.textoSuave,
-              fontSize: 12,
+              fontSize: TemaCafeteria.textoEtiqueta,
             ),
           ),
         ],
@@ -248,7 +255,7 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: TemaCafeteria.fondo,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(TemaCafeteria.radioPequeno),
         border: Border.all(color: TemaCafeteria.borde),
       ),
       child: Column(
@@ -258,7 +265,7 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
             etiqueta,
             style: const TextStyle(
               color: TemaCafeteria.textoSuave,
-              fontSize: 11,
+              fontSize: TemaCafeteria.textoMicro,
             ),
           ),
           Text(

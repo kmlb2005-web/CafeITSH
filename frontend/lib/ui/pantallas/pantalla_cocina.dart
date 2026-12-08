@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/red/excepciones.dart';
 import '../../modelos/formato.dart';
 import '../../modelos/pedido.dart';
 import '../../repositorios/repositorio_cocina.dart';
 import '../../repositorios/repositorio_pedidos.dart';
 import '../tema.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/panel_estado.dart';
 
@@ -25,7 +27,6 @@ class PantallaCocina extends StatefulWidget {
 }
 
 class _PantallaCocinaState extends State<PantallaCocina> {
-  static const int _minutosTolerancia = 10;
   Timer? _temporizador;
   DateTime _actualizado = DateTime.now();
   List<Pedido> _pedidos = const <Pedido>[];
@@ -76,10 +77,13 @@ class _PantallaCocinaState extends State<PantallaCocina> {
         _actualizado = DateTime.now();
         _cargando = false;
       });
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'Sin conexión con el servicio de cocina.';
+        _error = mensajeDeError(
+          fallo,
+          'Sin conexión con el servicio de cocina.',
+        );
         _cargando = false;
       });
     }
@@ -100,10 +104,10 @@ class _PantallaCocinaState extends State<PantallaCocina> {
           break;
       }
       await _cargar();
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo actualizar el pedido.';
+        _error = mensajeDeError(fallo, 'No se pudo actualizar el pedido.');
         _cargando = false;
       });
     }
@@ -116,11 +120,7 @@ class _PantallaCocinaState extends State<PantallaCocina> {
     if (minutos >= 0) {
       return 'Recogida hace $minutos min';
     }
-    final restantes = -minutos;
-    if (restantes <= _minutosTolerancia) {
-      return 'Faltan $restantes min';
-    }
-    return 'Faltan $restantes min';
+    return 'Faltan ${-minutos} min';
   }
 
   bool _retrasado(Pedido pedido) {
@@ -155,12 +155,17 @@ class _PantallaCocinaState extends State<PantallaCocina> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      appBar: AppBar(title: const Text('Tablero de cocina')),
       body: RefreshIndicator(
         onRefresh: _cargar,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
+            const EncabezadoPantalla(
+              titulo: 'Tablero de cocina',
+              subtitulo: 'Prepara y entrega los pedidos',
+              ilustracion: ModuloIlustracion.cocina,
+              padding: EdgeInsets.only(bottom: 8),
+            ),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -209,7 +214,7 @@ class _PantallaCocinaState extends State<PantallaCocina> {
                                       style: const TextStyle(
                                         color: TemaCafeteria.azulMarino,
                                         fontWeight: FontWeight.w800,
-                                        fontSize: 17,
+                                        fontSize: TemaCafeteria.textoTitulo,
                                       ),
                                     ),
                                   ),
@@ -241,7 +246,7 @@ class _PantallaCocinaState extends State<PantallaCocina> {
                                 '${Formato.horaConSegundos(pedido.actualizadoEn ?? pedido.creadoEn)}',
                                 style: const TextStyle(
                                   color: TemaCafeteria.textoSuave,
-                                  fontSize: 12,
+                                  fontSize: TemaCafeteria.textoEtiqueta,
                                 ),
                               ),
                               const SizedBox(height: 12),

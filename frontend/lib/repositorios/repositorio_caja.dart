@@ -113,7 +113,7 @@ class RepositorioCaja {
 
   static void _validar(RespuestaHttp respuesta) {
     if (respuesta.codigo == 401) {
-      Sesion.cerrar();
+      Sesion.cerrarPorExpiracion();
       throw const ExcepcionApi('Tu sesión terminó. Vuelve a iniciar sesión.');
     }
     if (!respuesta.esCorrecta) throw ExcepcionApi.desdeRespuesta(respuesta);

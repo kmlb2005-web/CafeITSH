@@ -31,6 +31,7 @@ import 'package:cafeitsh_app/ui/pantallas/pantalla_cocina.dart';
 import 'package:cafeitsh_app/ui/pantallas/pantalla_entregas.dart';
 import 'package:cafeitsh_app/ui/pantallas/pantalla_mis_pedidos.dart';
 import 'package:cafeitsh_app/ui/tema.dart';
+import 'package:cafeitsh_app/ui/widgets/pestanas_azules.dart';
 
 RepositorioAsistenteIa _asistenteIa() => RepositorioAsistenteIa.prueba(
   resumen: () async => ResumenIa(
@@ -60,7 +61,7 @@ RepositorioAdministracion _administracion({
   actualizarCategoria,
   Future<void> Function(int id)? desactivarCategoria,
   Future<void> Function(int id)? eliminarCategoria,
-  Future<void> Function(Map<String, dynamic> datos)? crearProducto,
+  Future<ProductoAdmin> Function(Map<String, dynamic> datos)? crearProducto,
   Future<void> Function(int id, Map<String, dynamic> datos)? actualizarProducto,
   Future<void> Function(int id)? desactivarProducto,
   Future<void> Function(int id)? eliminarProducto,
@@ -100,7 +101,17 @@ RepositorioAdministracion _administracion({
       actualizarCategoria ?? (int id, Map<String, dynamic> datos) async {},
   desactivarCategoria: desactivarCategoria ?? (int id) async {},
   eliminarCategoria: eliminarCategoria ?? (int id) async {},
-  crearProducto: crearProducto ?? (Map<String, dynamic> datos) async {},
+  crearProducto:
+      crearProducto ??
+      (Map<String, dynamic> datos) async => const ProductoAdmin(
+        id: 1,
+        nombre: 'Latte',
+        descripcion: 'Espresso con leche',
+        precio: 45,
+        disponible: true,
+        categoriaId: 1,
+        categoriaNombre: 'Bebidas',
+      ),
   actualizarProducto:
       actualizarProducto ?? (int id, Map<String, dynamic> datos) async {},
   desactivarProducto: desactivarProducto ?? (int id) async {},
@@ -224,6 +235,7 @@ void main() {
 
     expect(find.textContaining('Administraci'), findsWidgets);
     expect(find.textContaining('Administra'), findsWidgets);
+    expect(find.byType(PestanasAzules), findsOneWidget);
     expect(find.text('Bebidas'), findsWidgets);
     expect(find.text('Activa'), findsOneWidget);
 
@@ -619,7 +631,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Cobrar'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'TR-001');
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'TR-001',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Registrar pago'));
     await tester.pumpAndSettle();
 
@@ -655,7 +675,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Cancelar'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'Pedido duplicado');
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          )
+          .first,
+      'Pedido duplicado',
+    );
     await tester.tap(find.text('Requiere reembolso'));
     await tester.tap(
       find.widgetWithText(FilledButton, 'Confirmar cancelación'),

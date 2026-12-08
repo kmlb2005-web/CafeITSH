@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/red/excepciones.dart';
 import '../../modelos/formato.dart';
 import '../../modelos/pedido.dart';
 import '../../modelos/producto.dart';
@@ -7,6 +8,7 @@ import '../../repositorios/repositorio_menu.dart';
 import '../../repositorios/repositorio_pedidos.dart';
 import '../navegacion/experiencias_por_rol.dart';
 import '../tema.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/panel_estado.dart';
 import '../widgets/tarjeta_cafeteria.dart';
@@ -17,6 +19,7 @@ class PantallaExperienciaRol extends StatefulWidget {
   final RepositorioMenu repositorioMenu;
   final RepositorioPedidos repositorioPedidos;
   final VoidCallback? alCerrarSesion;
+  final ValueChanged<String>? alNavegar;
 
   const PantallaExperienciaRol({
     super.key,
@@ -25,6 +28,7 @@ class PantallaExperienciaRol extends StatefulWidget {
     required this.repositorioMenu,
     required this.repositorioPedidos,
     this.alCerrarSesion,
+    this.alNavegar,
   });
 
   @override
@@ -86,7 +90,10 @@ class _PantallaExperienciaRolState extends State<PantallaExperienciaRol> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo cargar la información del panel.';
+        _error = mensajeDeError(
+          error,
+          'No se pudo cargar la información del panel.',
+        );
         _cargando = false;
       });
     }
@@ -96,36 +103,20 @@ class _PantallaExperienciaRolState extends State<PantallaExperienciaRol> {
   Widget build(BuildContext context) {
     return Column(
       children: <Widget>[
-        Container(
-          width: double.infinity,
-          color: TemaCafeteria.azulMarino,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: SafeArea(
-            bottom: false,
-            child: Row(
-              children: <Widget>[
-                const Icon(Icons.coffee_rounded, color: TemaCafeteria.blanco),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'Cafetería ITSH',
-                    style: TextStyle(
-                      color: TemaCafeteria.blanco,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                if (widget.alCerrarSesion != null)
-                  IconButton(
-                    onPressed: widget.alCerrarSesion,
-                    icon: const Icon(IconosCafeteria.cerrarSesion),
-                    color: TemaCafeteria.blanco,
-                    tooltip: 'Cerrar sesión',
-                  ),
-              ],
-            ),
-          ),
+        EncabezadoPantalla(
+          titulo: _tituloDestino(),
+          subtitulo:
+              'Cafetería ITSH · Vista de '
+              '${ExperienciasPorRol.normalizar(widget.rol)}',
+          ilustracion: _ilustracionDestino(),
+          acciones: <Widget>[
+            if (widget.alCerrarSesion != null)
+              IconButton(
+                onPressed: widget.alCerrarSesion,
+                icon: const Icon(IconosCafeteria.cerrarSesion),
+                tooltip: 'Cerrar sesión',
+              ),
+          ],
         ),
         Expanded(
           child: LayoutBuilder(
@@ -137,22 +128,20 @@ class _PantallaExperienciaRolState extends State<PantallaExperienciaRol> {
                   : ancho >= 760
                   ? 2
                   : 1;
-              return RefreshIndicator(
-                onRefresh: _cargar,
-                child: ListView(
-                  padding: EdgeInsets.all(padding),
-                  children: <Widget>[
-                    _encabezado(ancho),
-                    const SizedBox(height: 20),
-                    PanelEstado(
-                      cargando: _cargando,
-                      error: _error,
-                      mensajeVacio: '',
-                      child: _contenido(columnas),
-                    ),
-                  ],
-                ),
+              final Widget lista = ListView(
+                padding: EdgeInsets.all(padding),
+                children: <Widget>[
+                  PanelEstado(
+                    cargando: _cargando,
+                    error: _error,
+                    mensajeVacio: '',
+                    alReintentar: _error == null ? null : _cargar,
+                    child: _contenido(columnas),
+                  ),
+                ],
               );
+              if (widget.destino == 'inicio') return lista;
+              return RefreshIndicator(onRefresh: _cargar, child: lista);
             },
           ),
         ),
@@ -160,42 +149,28 @@ class _PantallaExperienciaRolState extends State<PantallaExperienciaRol> {
     );
   }
 
-  Widget _encabezado(double ancho) {
-    final rol = ExperienciasPorRol.normalizar(widget.rol);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                _tituloDestino(),
-                style: TextStyle(
-                  color: TemaCafeteria.azulMarino,
-                  fontSize: ancho < 600 ? 22 : 28,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Vista de $rol',
-                style: const TextStyle(color: TemaCafeteria.textoSuave),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Chip(
-          avatar: const Icon(
-            IconosCafeteria.usuarios,
-            size: 18,
-            color: TemaCafeteria.azulMarino,
-          ),
-          label: Text(rol),
-        ),
-      ],
-    );
+  ModuloIlustracion _ilustracionDestino() {
+    switch (widget.destino) {
+      case 'administracion':
+        return ModuloIlustracion.administracion;
+      case 'caja':
+        return ModuloIlustracion.caja;
+      case 'entregas':
+        return ModuloIlustracion.entregas;
+      case 'tablero':
+        return ModuloIlustracion.cocina;
+      default:
+        switch (ExperienciasPorRol.normalizar(widget.rol)) {
+          case ExperienciasPorRol.administrador:
+            return ModuloIlustracion.administracion;
+          case ExperienciasPorRol.caja:
+            return ModuloIlustracion.caja;
+          case ExperienciasPorRol.cocina:
+            return ModuloIlustracion.cocina;
+          default:
+            return ModuloIlustracion.inicio;
+        }
+    }
   }
 
   String _tituloDestino() {
@@ -229,59 +204,70 @@ class _PantallaExperienciaRolState extends State<PantallaExperienciaRol> {
   }
 
   List<Widget> _tarjetasInicio() {
+    VoidCallback? irA(String destino) =>
+        widget.alNavegar == null ? null : () => widget.alNavegar!(destino);
     switch (ExperienciasPorRol.normalizar(widget.rol)) {
       case ExperienciasPorRol.administrador:
         return <Widget>[
-          const TarjetaCafeteria(
+          TarjetaCafeteria(
             titulo: 'Usuarios y roles',
             subtitulo: 'Alta, edición y desactivación en Administrar',
             icono: IconosCafeteria.usuarios,
+            alTocar: irA('administracion'),
           ),
-          const TarjetaCafeteria(
+          TarjetaCafeteria(
             titulo: 'Menú de la cafetería',
             subtitulo: 'Administra categorías y productos',
             icono: IconosCafeteria.producto,
+            alTocar: irA('administracion'),
           ),
-          const TarjetaCafeteria(
+          TarjetaCafeteria(
             titulo: 'Pedidos',
             subtitulo: 'Revisa la operación del día',
             icono: IconosCafeteria.pedidos,
+            alTocar: irA('pedidos'),
           ),
         ];
       case ExperienciasPorRol.caja:
         return <Widget>[
-          const TarjetaCafeteria(
+          TarjetaCafeteria(
             titulo: 'Cobro en caja',
             subtitulo: 'Registra pagos en la sección Caja',
             icono: IconosCafeteria.caja,
+            alTocar: irA('caja'),
           ),
-          const TarjetaCafeteria(
+          TarjetaCafeteria(
             titulo: 'Pedidos listos',
             subtitulo: 'Entrega pedidos desde la sección Entregas',
             icono: IconosCafeteria.listo,
+            alTocar: irA('entregas'),
           ),
-          const TarjetaCafeteria(
+          TarjetaCafeteria(
             titulo: 'Corte del día',
             subtitulo: 'Consulta totales y métodos de pago',
             icono: IconosCafeteria.pago,
+            alTocar: irA('caja'),
           ),
         ];
       default:
         return <Widget>[
-          const TarjetaCafeteria(
+          TarjetaCafeteria(
             titulo: 'Pedidos pagados',
             subtitulo: 'Inicia la preparación desde el Tablero',
             icono: IconosCafeteria.cocina,
+            alTocar: irA('tablero'),
           ),
-          const TarjetaCafeteria(
+          TarjetaCafeteria(
             titulo: 'En preparación',
             subtitulo: 'Marca listo y entrega desde el Tablero',
             icono: IconosCafeteria.reloj,
+            alTocar: irA('tablero'),
           ),
-          const TarjetaCafeteria(
+          TarjetaCafeteria(
             titulo: 'Pedidos retrasados',
             subtitulo: 'Revisa el indicador de tiempo del tablero',
             icono: IconosCafeteria.pedidos,
+            alTocar: irA('tablero'),
           ),
         ];
     }

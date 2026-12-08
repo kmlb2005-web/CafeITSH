@@ -12,8 +12,38 @@ class TemaCafeteria {
   static const Color exito = Color(0xFF2E7D6B);
   static const Color error = Color(0xFFC0392B);
 
+  // Identidad del módulo Caja (spec 015): azul profundo propio, distinto del
+  // azul marino general, con una variante suave para fondos e insignias.
+  static const Color azulCaja = Color(0xFF123A66);
+  static const Color azulCajaSuave = Color(0xFFE9EFF7);
+
+  // Sombras discretas compartidas (spec 016): tarjetas elevadas y barras
+  // fijas que se separan del fondo sin saturar la pantalla.
+  static const List<BoxShadow> sombraTarjeta = <BoxShadow>[
+    BoxShadow(color: Color(0x140B1F44), blurRadius: 18, offset: Offset(0, 6)),
+  ];
+  static const List<BoxShadow> sombraBarra = <BoxShadow>[
+    BoxShadow(color: Color(0x0F0B1F44), blurRadius: 14, offset: Offset(0, -4)),
+  ];
+
   static const double radioTarjeta = 20;
   static const double radioControl = 14;
+  static const double radioMediano = 18;
+  static const double radioPequeno = 12;
+
+  // Escala tipográfica compartida por las pantallas (spec 014, D1).
+  static const double textoMicro = 11;
+  static const double textoEtiqueta = 12;
+  static const double textoAyuda = 13;
+  static const double textoCuerpo = 14;
+  static const double textoBoton = 15;
+  static const double textoSubtitulo = 16;
+  static const double textoTitulo = 17;
+  static const double textoTituloMediano = 18;
+  static const double textoEncabezado = 20;
+  static const double textoTituloGrande = 22;
+  static const double textoDestacado = 28;
+  static const double textoHero = 38;
 
   static ThemeData tema() {
     final esquema = ColorScheme.fromSeed(

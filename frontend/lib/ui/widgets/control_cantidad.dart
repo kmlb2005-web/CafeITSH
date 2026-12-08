@@ -7,46 +7,86 @@ class ControlCantidad extends StatelessWidget {
   final int cantidad;
   final ValueChanged<int> alCambiar;
 
+  /// Versión densa para listas operativas (por ejemplo, el mostrador de Caja
+  /// en la spec 015): botones e indicador más pequeños sin cambiar el
+  /// comportamiento del control.
+  final bool compacto;
+
   const ControlCantidad({
     super.key,
     required this.cantidad,
     required this.alCambiar,
+    this.compacto = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        IconButton.outlined(
-          onPressed: () => alCambiar(-1),
-          icon: const Icon(IconosCafeteria.quitar),
-          style: IconButton.styleFrom(
-            foregroundColor: TemaCafeteria.azulMarino,
-            side: const BorderSide(color: TemaCafeteria.azulMarino),
-          ),
+    final double lado = compacto ? 30 : 36;
+    final double tamanoIcono = compacto ? 16 : 20;
+
+    Widget boton({
+      required IconData icono,
+      required int delta,
+      required bool principal,
+      required String descripcion,
+    }) {
+      return IconButton(
+        onPressed: !principal && cantidad == 0 ? null : () => alCambiar(delta),
+        tooltip: descripcion,
+        icon: Icon(icono, size: tamanoIcono),
+        constraints: BoxConstraints.tightFor(width: lado, height: lado),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          backgroundColor: principal
+              ? TemaCafeteria.naranja
+              : Colors.transparent,
+          foregroundColor: principal
+              ? TemaCafeteria.blanco
+              : TemaCafeteria.azulMarino,
+          minimumSize: Size.square(lado),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-        SizedBox(
-          width: 34,
-          child: Text(
-            '$cantidad',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: TemaCafeteria.azulMarino,
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: TemaCafeteria.blanco,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: TemaCafeteria.borde),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          boton(
+            icono: IconosCafeteria.quitar,
+            delta: -1,
+            principal: false,
+            descripcion: 'Quitar uno',
+          ),
+          SizedBox(
+            width: compacto ? 26 : 32,
+            child: Text(
+              '$cantidad',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: TemaCafeteria.azulMarino,
+                fontWeight: FontWeight.w800,
+                fontSize: compacto
+                    ? TemaCafeteria.textoCuerpo
+                    : TemaCafeteria.textoSubtitulo,
+              ),
             ),
           ),
-        ),
-        IconButton.outlined(
-          onPressed: () => alCambiar(1),
-          icon: const Icon(IconosCafeteria.agregar),
-          style: IconButton.styleFrom(
-            foregroundColor: TemaCafeteria.naranja,
-            side: const BorderSide(color: TemaCafeteria.naranja),
+          boton(
+            icono: IconosCafeteria.agregar,
+            delta: 1,
+            principal: true,
+            descripcion: 'Agregar uno',
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

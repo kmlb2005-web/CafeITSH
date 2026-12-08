@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/almacenamiento/sesion.dart';
+import '../../core/red/excepciones.dart';
 import '../../estado/avisos.dart';
 import '../../estado/carrito.dart';
 import '../../modelos/pedido.dart';
@@ -69,7 +70,7 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
   int _indice = 0;
   String _rol = ExperienciasPorRol.cliente;
 
-  void _abrir(Widget pantalla) {
+  void _abrir(Widget pantalla, {bool reemplazar = false}) {
     final rol = ExperienciasPorRol.normalizar(Sesion.usuario?.rol);
     final Widget destino = ModoInterfaz.esCliente(rol)
         ? Center(
@@ -79,12 +80,17 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
             ),
           )
         : pantalla;
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (BuildContext context) => destino),
+    final MaterialPageRoute<void> ruta = MaterialPageRoute<void>(
+      builder: (BuildContext context) => destino,
     );
+    if (reemplazar) {
+      Navigator.of(context).pushReplacement(ruta);
+    } else {
+      Navigator.of(context).push(ruta);
+    }
   }
 
-  void _abrirEstado(Pedido pedido) {
+  void _abrirEstado(Pedido pedido, {bool reemplazar = false}) {
     _abrir(
       PantallaEstadoPedido(
         pedidoInicial: pedido,
@@ -92,6 +98,7 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
         avisos: widget.avisos,
         alVerPedidoListo: _abrirListo,
       ),
+      reemplazar: reemplazar,
     );
   }
 
@@ -99,9 +106,46 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
     _abrir(
       PantallaPedidoListo(
         pedido: pedido,
-        alVerDetalle: () => _abrirEstado(pedido),
+        alVerDetalle: () => _abrirEstado(pedido, reemplazar: true),
       ),
+      reemplazar: true,
     );
+  }
+
+  void _irADestino(String id) {
+    final rol = ExperienciasPorRol.normalizar(Sesion.usuario?.rol);
+    final indice = ExperienciasPorRol.destinos(rol)
+        .indexWhere((DestinoNavegacion destino) => destino.id == id);
+    if (indice >= 0) setState(() => _indice = indice);
+  }
+
+  /// Tras pagar, deja solo el shell debajo del estado del pedido: evita que
+  /// "Volver" regrese al formulario de pago o al carrito ya vacío.
+  void _abrirEstadoTrasPago(Pedido pedido) {
+    Navigator.of(context).popUntil((Route<dynamic> ruta) => ruta.isFirst);
+    _abrirEstado(pedido);
+  }
+
+  /// Abre el pedido al que se refiere un aviso; si ya no existe, muestra el
+  /// error real y lleva a la pestaña de pedidos.
+  Future<void> _abrirPedidoDelAviso(Aviso aviso) async {
+    try {
+      final pedido = await widget.repositorioPedidos.obtenerPedido(
+        aviso.pedidoId,
+      );
+      if (!mounted) return;
+      _abrirEstado(pedido);
+    } catch (fallo) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            mensajeDeError(fallo, 'No se pudo abrir el pedido del aviso.'),
+          ),
+        ),
+      );
+      _irADestino('pedidos');
+    }
   }
 
   void _verCarrito() {
@@ -112,7 +156,7 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
           PantallaPagoRecogida(
             carrito: widget.carrito,
             repositorio: widget.repositorioPedidos,
-            alPedidoCreado: _abrirEstado,
+            alPedidoCreado: _abrirEstadoTrasPago,
           ),
         ),
       ),
@@ -150,6 +194,8 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
           return PantallaMisPedidos(
             repositorio: widget.repositorioPedidos,
             titulo: 'Pedidos archivados',
+            subtitulo: 'Consulta tus pedidos anteriores',
+            pestanaInicial: 1,
             soloLectura: true,
             cargarPedidos: () =>
                 widget.repositorioAdministracion.listarPedidosArchivados(true),
@@ -163,11 +209,7 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
       case 'avisos':
         return PantallaAvisos(
           avisos: widget.avisos,
-          alVerPedidos: () => setState(
-            () =>
-                _indice = ExperienciasPorRol.destinos(rol)
-                    .indexWhere((DestinoNavegacion d) => d.id == 'pedidos'),
-          ),
+          alVerPedido: _abrirPedidoDelAviso,
         );
       case 'caja':
         return PantallaCaja(
@@ -187,6 +229,7 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
           return PantallaAdministracionInicio(
             repositorio: widget.repositorioAdministracion,
             repositorioAsistenteIa: widget.repositorioAsistenteIa,
+            alNavegar: _irADestino,
           );
         }
         if (rol != ExperienciasPorRol.cliente) {
@@ -196,6 +239,7 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
             repositorioMenu: widget.repositorioMenu,
             repositorioPedidos: widget.repositorioPedidos,
             alCerrarSesion: widget.alCerrarSesion,
+            alNavegar: _irADestino,
           );
         }
         return PantallaInicio(

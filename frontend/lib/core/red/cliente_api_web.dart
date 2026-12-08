@@ -31,3 +31,34 @@ Future<RespuestaHttp> peticionPlataforma({
   await completado.future;
   return RespuestaHttp(solicitud.status ?? 0, solicitud.responseText ?? '');
 }
+
+/// Subida multipart con `dart:html` FormData (el navegador arma el
+/// cuerpo con su boundary — spec 013).
+Future<RespuestaHttp> peticionArchivoPlataforma({
+  required Uri uri,
+  Map<String, String> cabeceras = const <String, String>{},
+  required String campo,
+  required String nombreArchivo,
+  required List<int> bytes,
+  required String tipoContenido,
+}) async {
+  final blob = Blob(<dynamic>[bytes], tipoContenido);
+  final formulario = FormData()..appendBlob(campo, blob, nombreArchivo);
+  final solicitud = HttpRequest()..open('POST', uri.toString());
+  cabeceras.forEach(solicitud.setRequestHeader);
+
+  final completado = Completer<void>();
+  solicitud.onLoad.listen((_) {
+    if (!completado.isCompleted) completado.complete();
+  });
+  solicitud.onError.listen((_) {
+    if (!completado.isCompleted) {
+      completado.completeError(
+        const ExcepcionRed('No se pudo conectar con el servidor.'),
+      );
+    }
+  });
+  solicitud.send(formulario);
+  await completado.future;
+  return RespuestaHttp(solicitud.status ?? 0, solicitud.responseText ?? '');
+}

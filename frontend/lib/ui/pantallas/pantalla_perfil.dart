@@ -5,6 +5,7 @@ import '../../core/red/excepciones.dart';
 import '../../modelos/usuario.dart';
 import '../../repositorios/repositorio_autenticacion.dart';
 import '../tema.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/tarjeta_cafeteria.dart';
 
@@ -44,9 +45,11 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     } on ExcepcionApi catch (fallo) {
       if (!mounted) return;
       setState(() => _error = fallo.mensaje);
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
-      setState(() => _error = 'No se pudo cargar el perfil.');
+      setState(
+        () => _error = mensajeDeError(fallo, 'No se pudo cargar el perfil.'),
+      );
     }
   }
 
@@ -64,13 +67,19 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   Widget build(BuildContext context) {
     final Usuario? usuario = _usuario;
     return Scaffold(
-      appBar: AppBar(title: const Text('Perfil')),
+      backgroundColor: TemaCafeteria.fondo,
       body: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints restricciones) {
           final bool ancho = restricciones.maxWidth >= 700;
           return ListView(
             padding: EdgeInsets.all(ancho ? 24 : 16),
             children: <Widget>[
+              const EncabezadoPantalla(
+                titulo: 'Perfil',
+                subtitulo: 'Tu cuenta y sesión activa',
+                ilustracion: ModuloIlustracion.perfil,
+                padding: EdgeInsets.only(bottom: 8),
+              ),
               if (usuario == null)
                 TarjetaCafeteria(
                   padding: const EdgeInsets.all(24),
@@ -96,6 +105,32 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                      if (_error != null) ...<Widget>[
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: <Widget>[
+                            FilledButton.icon(
+                              onPressed: () {
+                                setState(() => _error = null);
+                                _cargar();
+                              },
+                              icon: const Icon(IconosCafeteria.repetir),
+                              label: const Text('Reintentar'),
+                            ),
+                            TextButton.icon(
+                              onPressed: () {
+                                Sesion.cerrar();
+                                widget.alCerrarSesion();
+                              },
+                              icon: const Icon(IconosCafeteria.cerrarSesion),
+                              label: const Text('Cerrar sesión'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 )
@@ -114,7 +149,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                           _iniciales(usuario.nombre),
                           style: const TextStyle(
                             color: TemaCafeteria.blanco,
-                            fontSize: 28,
+                            fontSize: TemaCafeteria.textoDestacado,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -127,7 +162,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                             Text(
                               usuario.nombre,
                               style: const TextStyle(
-                                fontSize: 22,
+                                fontSize: TemaCafeteria.textoTituloGrande,
                                 fontWeight: FontWeight.w800,
                                 color: TemaCafeteria.azulMarino,
                               ),
@@ -146,7 +181,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                                 usuario.rolVisible,
                                 style: const TextStyle(
                                   color: TemaCafeteria.naranja,
-                                  fontSize: 12,
+                                  fontSize: TemaCafeteria.textoEtiqueta,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -180,7 +215,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                   'Al cerrar sesión se elimina el token de esta sesión.',
                   style: TextStyle(
                     color: TemaCafeteria.textoSuave,
-                    fontSize: 12,
+                    fontSize: TemaCafeteria.textoEtiqueta,
                   ),
                 ),
                 const SizedBox(height: 24),

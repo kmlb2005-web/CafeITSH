@@ -49,6 +49,10 @@ public class Producto {
     @Column(nullable = false)
     private boolean disponible = true;
 
+    /** Nombre del archivo de imagen subido (spec 013); null si no tiene. */
+    @Column(length = 255)
+    private String imagen;
+
     @Column(name = "creado_en", nullable = false, updatable = false)
     private LocalDateTime creadoEn;
 
@@ -123,6 +127,14 @@ public class Producto {
 
     public void setDisponible(boolean disponible) {
         this.disponible = disponible;
+    }
+
+    public String getImagen() {
+        return imagen;
+    }
+
+    public void setImagen(String imagen) {
+        this.imagen = imagen;
     }
 
     public LocalDateTime getCreadoEn() {

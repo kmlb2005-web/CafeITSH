@@ -38,11 +38,15 @@ class ServicioProductoTests {
     @Mock
     private CategoriaRepository repositorioCategorias;
 
+    @Mock
+    private ServicioImagenProducto servicioImagen;
+
     private ServicioProducto servicio;
 
     @BeforeEach
     void configurar() {
-        servicio = new ServicioProducto(repositorioProductos, repositorioCategorias);
+        servicio = new ServicioProducto(repositorioProductos, repositorioCategorias,
+                servicioImagen);
     }
 
     private Categoria categoria(String nombre, boolean activa) {

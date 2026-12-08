@@ -15,6 +15,8 @@ Este documento complementa `specs/007-ui-redesign/spec.md` y `specs/008-funciona
 
 Los estados semánticos que no pertenecen a la paleta se derivan con tonos sobrios y se centralizan en el tema; nunca se usan colores literales dispersos en las pantallas.
 
+**Identidad por módulo (spec 015):** el módulo **Caja** usa su propio azul profundo `#123A66` (`TemaCafeteria.azulCaja`) en el encabezado, con título blanco e indicador de pestaña naranja; el resto de los módulos conserva el encabezado claro. `#E9EFF7` (`azulCajaSuave`) se reserva para fondos de íconos neutros dentro de Caja.
+
 ## 2. Tipografía
 
 Se conserva la tipografía Material 3 del SDK. Jerarquía recomendada:
@@ -58,6 +60,16 @@ Se conserva la tipografía Material 3 del SDK. Jerarquía recomendada:
 - Categorías activas y etiqueta `Especial`: naranja suave con texto naranja.
 - `No disponible` y estados: azul marino, naranja o gris azulado; nunca colores arbitrarios.
 - Radio alto y texto breve.
+- En la sección Capturar de Caja (spec 015) no se usan chips: el filtro de categoría es un selector neutro y los productos se listan en tarjetas compactas con borde sutil; las insignias informativas son blancas con borde, sin fondo naranja.
+
+### Módulo Caja (spec 016)
+
+- **Capturar:** dos paneles en escritorio (catálogo + panel *Pedido actual* de ~360 px) y una columna con barra inferior fija en anchos menores; el total y la acción principal nunca se pierden al desplazarse.
+- **Productos:** cuadrícula de 1–3 columnas con tarjetas uniformes; la selección se comunica con tinte `#E9EFF7`, borde `#123A66` y conteo, y el precio usa el azul de Caja como acento.
+- **Pedido actual:** superficie blanca con sombra discreta, líneas con cantidad y subtotal, total destacado y botón principal a ancho completo.
+- **Cobrar:** agrupado por estado (*Por cobrar*, *Pagados*), con insignia de estado, folio y total jerarquizados; acción primaria `Cobrar` y secundaria `Cancelar`.
+- **Corte:** tarjeta azul de resumen (total en grande y métricas) y desglose por método en filas.
+- **Sombras:** `TemaCafeteria.sombraTarjeta` para superficies elevadas y `TemaCafeteria.sombraBarra` para barras fijas; no se usan sombras literales en las pantallas.
 
 ## 4. Navegación
 

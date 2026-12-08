@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../core/red/excepciones.dart';
 import '../../modelos/formato.dart';
 import '../../modelos/pedido.dart';
 import '../../repositorios/repositorio_caja.dart';
 import '../../repositorios/repositorio_pedidos.dart';
 import '../tema.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/panel_estado.dart';
 
@@ -47,10 +49,13 @@ class _PantallaEntregasState extends State<PantallaEntregas> {
             .toList();
         _cargando = false;
       });
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo cargar la lista de entregas.';
+        _error = mensajeDeError(
+          fallo,
+          'No se pudo cargar la lista de entregas.',
+        );
         _cargando = false;
       });
     }
@@ -61,10 +66,10 @@ class _PantallaEntregasState extends State<PantallaEntregas> {
     try {
       await widget.repositorioCaja.marcarEntregado(pedido.id);
       await _cargar();
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo marcar la entrega.';
+        _error = mensajeDeError(fallo, 'No se pudo marcar la entrega.');
         _cargando = false;
       });
     }
@@ -74,12 +79,17 @@ class _PantallaEntregasState extends State<PantallaEntregas> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      appBar: AppBar(title: const Text('Entregas')),
       body: RefreshIndicator(
         onRefresh: _cargar,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
+            const EncabezadoPantalla(
+              titulo: 'Entregas',
+              subtitulo: 'Pedidos listos para entregar',
+              ilustracion: ModuloIlustracion.entregas,
+              padding: EdgeInsets.only(bottom: 8),
+            ),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -99,6 +109,7 @@ class _PantallaEntregasState extends State<PantallaEntregas> {
               mensajeVacio: _pedidos.isEmpty
                   ? 'No hay pedidos listos para entregar.'
                   : '',
+              alReintentar: _error == null ? null : _cargar,
               child: Column(
                 children: _pedidos
                     .map(

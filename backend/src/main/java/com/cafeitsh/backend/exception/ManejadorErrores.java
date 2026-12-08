@@ -8,13 +8,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -58,11 +63,52 @@ public class ManejadorErrores {
                 "Tipo de contenido no soportado. Usa application/json", null);
     }
 
+    /**
+     * Método HTTP no permitido para la ruta (p. ej. {@code GET /api/auth/login},
+     * que solo acepta {@code POST}). Sin este manejador, la excepción cae en el
+     * genérico y se responde 500 en lugar de 405.
+     */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<RespuestaError> metodoNoSoportado(HttpRequestMethodNotSupportedException ex) {
+        return responder(HttpStatus.METHOD_NOT_ALLOWED,
+                "Método HTTP no soportado para este recurso", null);
+    }
+
+    /** El cliente pide un formato de respuesta que la API no puede producir. */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<RespuestaError> formatoNoAceptable(HttpMediaTypeNotAcceptableException ex) {
+        return responder(HttpStatus.NOT_ACCEPTABLE,
+                "Formato de respuesta no soportado. Usa application/json", null);
+    }
+
+    /** Falta un parámetro obligatorio en la ruta o en la query. */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<RespuestaError> parametroFaltante(MissingServletRequestParameterException ex) {
+        return responder(HttpStatus.BAD_REQUEST, "Los datos enviados no son válidos",
+                Map.of(ex.getParameterName(), "Parámetro obligatorio"));
+    }
+
+    /** El enlace de datos de la petición falló (cabeceras, cookies o parámetros). */
+    @ExceptionHandler(ServletRequestBindingException.class)
+    public ResponseEntity<RespuestaError> enlaceInvalido(ServletRequestBindingException ex) {
+        return responder(HttpStatus.BAD_REQUEST, "Los datos enviados no son válidos", null);
+    }
+
     /** Reglas de negocio definidas en las especificaciones. */
     @ExceptionHandler(ExcepcionNegocio.class)
     public ResponseEntity<RespuestaError> negocio(ExcepcionNegocio ex) {
         return responder(HttpStatus.valueOf(ex.getEstadoHttp()), ex.getMessage(),
                 ex.getCampos());
+    }
+
+    /**
+     * Archivo que supera el límite del contenedor multipart (spec 013):
+     * se responde 400 en español en lugar de caer al genérico con 500.
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<RespuestaError> archivoDemasiadoGrande(
+            MaxUploadSizeExceededException ex) {
+        return responder(HttpStatus.BAD_REQUEST, "La imagen no puede superar 2 MB", null);
     }
 
     /** Credenciales incorrectas en el inicio de sesión. */

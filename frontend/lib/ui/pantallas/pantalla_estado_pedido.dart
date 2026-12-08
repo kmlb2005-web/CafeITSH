@@ -8,6 +8,7 @@ import '../../modelos/formato.dart';
 import '../../modelos/pedido.dart';
 import '../../repositorios/repositorio_pedidos.dart';
 import '../tema.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/tarjeta_cafeteria.dart';
 
@@ -70,6 +71,9 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
       if (pedido.estado == 'LISTO') {
         widget.avisos?.registrarListo(pedido.id, pedido.actualizadoEn);
       }
+      if (pedido.estado == 'ENTREGADO' || pedido.estado == 'CANCELADO') {
+        _temporizador?.cancel();
+      }
       setState(() {
         _pedido = pedido;
         _error = null;
@@ -77,9 +81,12 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
     } on ExcepcionApi catch (fallo) {
       if (!mounted) return;
       setState(() => _error = fallo.mensaje);
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
-      setState(() => _error = 'No se pudo actualizar el estado.');
+      setState(
+        () =>
+            _error = mensajeDeError(fallo, 'No se pudo actualizar el estado.'),
+      );
     }
   }
 
@@ -169,56 +176,67 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
   Widget build(BuildContext context) {
     final bool listo = _pedido.estado == 'LISTO';
     return Scaffold(
-      appBar: AppBar(title: Text('Pedido ${_pedido.folio}')),
-      body: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints restricciones) {
-          final bool ancho = restricciones.maxWidth >= 700;
-          final EdgeInsets padding = EdgeInsets.all(ancho ? 24 : 16);
-          final Widget cabecera = _tarjetaCabecera(listo);
-          final Widget lineaTiempo = _tarjetaLineaTiempo();
-          final Widget resumen = _tarjetaResumen();
-          return ListView(
-            padding: padding,
-            children: <Widget>[
-              if (ancho)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: TemaCafeteria.fondo,
+      body: Column(
+        children: <Widget>[
+          EncabezadoPantalla(
+            titulo: 'Pedido ${_pedido.folio}',
+            subtitulo: 'Seguimiento de tu pedido',
+            ilustracion: ModuloIlustracion.pedidos,
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints restricciones) {
+                final bool ancho = restricciones.maxWidth >= 700;
+                final EdgeInsets padding = EdgeInsets.all(ancho ? 24 : 16);
+                final Widget cabecera = _tarjetaCabecera(listo);
+                final Widget lineaTiempo = _tarjetaLineaTiempo();
+                final Widget resumen = _tarjetaResumen();
+                return ListView(
+                  padding: padding,
                   children: <Widget>[
-                    Expanded(child: cabecera),
-                    const SizedBox(width: 16),
-                    Expanded(child: lineaTiempo),
+                    if (ancho)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(child: cabecera),
+                          const SizedBox(width: 16),
+                          Expanded(child: lineaTiempo),
+                        ],
+                      )
+                    else ...<Widget>[
+                      cabecera,
+                      const SizedBox(height: 16),
+                      lineaTiempo,
+                    ],
+                    const SizedBox(height: 16),
+                    resumen,
+                    const SizedBox(height: 16),
+                    TarjetaCafeteria(
+                      icono: IconosCafeteria.pedidos,
+                      titulo: 'Ver recibo',
+                      subtitulo: 'Consulta el detalle de tu compra',
+                      alTocar: _mostrarRecibo,
+                      trailing: const Icon(
+                        Icons.chevron_right,
+                        color: TemaCafeteria.textoSuave,
+                      ),
+                    ),
+                    if (listo) ...<Widget>[
+                      const SizedBox(height: 10),
+                      ElevatedButton.icon(
+                        onPressed: () => widget.alVerPedidoListo(_pedido),
+                        icon: const Icon(IconosCafeteria.listo),
+                        label: const Text('Ver detalle'),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
                   ],
-                )
-              else ...<Widget>[
-                cabecera,
-                const SizedBox(height: 16),
-                lineaTiempo,
-              ],
-              const SizedBox(height: 16),
-              resumen,
-              const SizedBox(height: 16),
-              TarjetaCafeteria(
-                icono: IconosCafeteria.pedidos,
-                titulo: 'Ver recibo',
-                subtitulo: 'Consulta el detalle de tu compra',
-                alTocar: _mostrarRecibo,
-                trailing: const Icon(
-                  Icons.chevron_right,
-                  color: TemaCafeteria.textoSuave,
-                ),
-              ),
-              if (listo) ...<Widget>[
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: () => widget.alVerPedidoListo(_pedido),
-                  icon: const Icon(IconosCafeteria.listo),
-                  label: const Text('Ver detalle'),
-                ),
-              ],
-              const SizedBox(height: 24),
-            ],
-          );
-        },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -241,7 +259,9 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
                   color: listo
                       ? TemaCafeteria.exito.withValues(alpha: 0.12)
                       : TemaCafeteria.acento,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(
+                    TemaCafeteria.radioMediano,
+                  ),
                 ),
                 child: Icon(
                   listo ? IconosCafeteria.listo : IconosCafeteria.reloj,
@@ -258,7 +278,7 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
                         : 'Seguimiento de tu pedido',
                     style: const TextStyle(
                       color: TemaCafeteria.azulMarino,
-                      fontSize: 22,
+                      fontSize: TemaCafeteria.textoTituloGrande,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -300,7 +320,7 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: TemaCafeteria.error.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(TemaCafeteria.radioPequeno),
                 border: Border.all(
                   color: TemaCafeteria.error.withValues(alpha: 0.25),
                 ),
@@ -320,6 +340,11 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
   }
 
   Widget _tarjetaLineaTiempo() {
+    final bool cancelado = _pedido.estado == 'CANCELADO';
+    final List<String> pasos = cancelado
+        ? const <String>['Pendiente', 'Cancelado']
+        : _pasos;
+    final int indiceActual = cancelado ? pasos.length - 1 : _indiceEstado;
     return TarjetaCafeteria(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -329,24 +354,37 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
             'Estado del pedido',
             style: TextStyle(
               color: TemaCafeteria.azulMarino,
-              fontSize: 18,
+              fontSize: TemaCafeteria.textoTituloMediano,
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 16),
-          for (int i = 0; i < _pasos.length; i++)
-            _pasoLineaTiempo(i, i == _pasos.length - 1),
+          for (int i = 0; i < pasos.length; i++)
+            _pasoLineaTiempo(
+              etiqueta: pasos[i],
+              indice: i,
+              indiceActual: indiceActual,
+              ultimo: i == pasos.length - 1,
+              cancelado: cancelado && i == pasos.length - 1,
+            ),
         ],
       ),
     );
   }
 
-  Widget _pasoLineaTiempo(int indice, bool ultimo) {
-    final bool completado = indice <= _indiceEstado;
-    final bool actual = indice == _indiceEstado;
-    final Color color = completado
-        ? TemaCafeteria.naranja
-        : TemaCafeteria.borde;
+  Widget _pasoLineaTiempo({
+    required String etiqueta,
+    required int indice,
+    required int indiceActual,
+    required bool ultimo,
+    bool cancelado = false,
+  }) {
+    final bool completado = indice <= indiceActual;
+    final bool actual = indice == indiceActual;
+    final Color colorPaso = cancelado
+        ? TemaCafeteria.error
+        : TemaCafeteria.naranja;
+    final Color color = completado ? colorPaso : TemaCafeteria.borde;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -358,14 +396,12 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: completado
-                      ? TemaCafeteria.naranja
-                      : TemaCafeteria.blanco,
+                  color: completado ? colorPaso : TemaCafeteria.blanco,
                   borderRadius: BorderRadius.circular(17),
                   border: Border.all(color: color, width: 2),
                 ),
                 child: Icon(
-                  _iconoPaso(indice),
+                  cancelado ? IconosCafeteria.error : _iconoPaso(indice),
                   size: 18,
                   color: completado
                       ? TemaCafeteria.blanco
@@ -377,8 +413,8 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
                   width: 2,
                   height: 28,
                   margin: const EdgeInsets.symmetric(vertical: 4),
-                  color: indice < _indiceEstado
-                      ? TemaCafeteria.naranja
+                  color: indice < indiceActual
+                      ? colorPaso
                       : TemaCafeteria.borde,
                 ),
             ],
@@ -389,7 +425,7 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
           child: Padding(
             padding: EdgeInsets.only(top: 6, bottom: ultimo ? 0 : 18),
             child: Text(
-              _pasos[indice],
+              etiqueta,
               style: TextStyle(
                 color: completado
                     ? TemaCafeteria.azulMarino
@@ -430,7 +466,7 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
             'Resumen',
             style: TextStyle(
               color: TemaCafeteria.azulMarino,
-              fontSize: 18,
+              fontSize: TemaCafeteria.textoTituloMediano,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -445,7 +481,9 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
                     height: 38,
                     decoration: BoxDecoration(
                       color: TemaCafeteria.acento,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(
+                        TemaCafeteria.radioPequeno,
+                      ),
                     ),
                     child: const Icon(
                       IconosCafeteria.producto,
@@ -482,7 +520,7 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
                   'Total',
                   style: TextStyle(
                     color: TemaCafeteria.azulMarino,
-                    fontSize: 16,
+                    fontSize: TemaCafeteria.textoSubtitulo,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -491,7 +529,7 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
                 Formato.dinero(_pedido.total),
                 style: const TextStyle(
                   color: TemaCafeteria.naranja,
-                  fontSize: 18,
+                  fontSize: TemaCafeteria.textoTituloMediano,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -518,7 +556,7 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
         estado,
         style: TextStyle(
           color: color,
-          fontSize: 12,
+          fontSize: TemaCafeteria.textoEtiqueta,
           fontWeight: FontWeight.w700,
         ),
       ),

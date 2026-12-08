@@ -18,10 +18,16 @@ class IconosCafeteria {
   static const IconData administracion = Icons.admin_panel_settings_outlined;
   static const IconData bloqueado = Icons.lock_outline;
   static const IconData buscar = Icons.search;
+  static const IconData volver = Icons.arrow_back_rounded;
   static const IconData campana = Icons.notifications_none;
   static const IconData calendario = Icons.calendar_today_outlined;
   static const IconData reloj = Icons.schedule;
   static const IconData flecha = Icons.arrow_forward_rounded;
+  static const IconData anterior = Icons.chevron_left_rounded;
+  static const IconData siguiente = Icons.chevron_right_rounded;
+  static const IconData desplegar = Icons.expand_more;
+  static const IconData contraer = Icons.expand_less;
+  static const IconData archivo = Icons.inbox_outlined;
   static const IconData agregar = Icons.add;
   static const IconData quitar = Icons.remove;
   static const IconData cerrarSesion = Icons.logout;
@@ -29,4 +35,6 @@ class IconosCafeteria {
   static const IconData seguir = Icons.track_changes;
   static const IconData error = Icons.error_outline;
   static const IconData usuarios = Icons.group_outlined;
+  static const IconData cerrar = Icons.close_rounded;
+  static const IconData informacion = Icons.info_outline;
 }

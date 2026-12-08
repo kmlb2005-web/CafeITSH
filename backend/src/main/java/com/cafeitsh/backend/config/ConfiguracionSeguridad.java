@@ -56,6 +56,8 @@ public class ConfiguracionSeguridad {
                 .requestMatchers(HttpMethod.POST, "/api/menu/dia", "/api/menu/dia/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/menu/dia/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
+                // Imágenes de productos: públicas para el menú (spec 013)
+                .requestMatchers(HttpMethod.GET, "/api/imagenes/**").permitAll()
                 // Pedidos: creación solo CLIENTE, consulta para usuarios autenticados
                 .requestMatchers(HttpMethod.POST, "/api/pedidos").hasRole("CLIENTE")
                 .requestMatchers(HttpMethod.POST, "/api/pedidos/*/pago-simulado").hasRole("CLIENTE")

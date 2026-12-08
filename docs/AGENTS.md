@@ -208,6 +208,7 @@ Flyway está integrado desde el Sprint 0 (aprobado por el equipo).
 - Reutilizar componentes cuando sea conveniente.
 - Mantener una interfaz consistente.
 - Cliente: interfaz móvil siempre (barra inferior, columna centrada en ventanas anchas, sin bifurcación de escritorio para el cliente); ADMIN/CAJA/COCINA: interfaz de escritorio siempre (rail) según `specs/011-disposicion-interfaz-por-rol/spec.md`. La bienvenida sigue siendo responsiva por ancho.
+- Plataforma de acceso (spec 018): CLIENTE usa la app Android (APK) o la PWA del cliente; ADMIN, CAJA y COCINA usan la web interna. Se define con `--dart-define=MODO_APP=cliente|panel`, sin duplicar el proyecto, y tras el login se rechaza con un mensaje claro el rol que no corresponde a la plataforma. La orientación del APK es vertical fija.
 - Mostrar mensajes claros cuando ocurra un error.
 - Validar los formularios antes de enviar información al backend.
 

@@ -40,3 +40,13 @@ class ExcepcionApi implements Exception {
   @override
   String toString() => mensaje;
 }
+
+/// Devuelve el mensaje real de `ExcepcionApi` o `ExcepcionRed` (errores de
+/// negocio o de red conocidos) y el `respaldo` genérico para cualquier otro
+/// fallo inesperado. Uso en los `catch` de las pantallas para no ocultar los
+/// mensajes que devuelve el backend.
+String mensajeDeError(Object fallo, String respaldo) {
+  if (fallo is ExcepcionApi) return fallo.mensaje;
+  if (fallo is ExcepcionRed) return fallo.mensaje;
+  return respaldo;
+}

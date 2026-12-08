@@ -167,6 +167,7 @@ public class ServicioMenuDelDia {
         Categoria categoria = producto.getCategoria();
         return new RespuestaProducto(producto.getId(), producto.getNombre(),
                 producto.getDescripcion(), precio, producto.isActivo(), especial, disponible,
-                new RespuestaCategoriaResumen(categoria.getId(), categoria.getNombre()));
+                new RespuestaCategoriaResumen(categoria.getId(), categoria.getNombre()),
+                producto.getImagen());
     }
 }

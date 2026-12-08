@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/almacenamiento/sesion.dart';
@@ -9,6 +11,7 @@ import '../../modelos/menu_del_dia.dart';
 import '../../modelos/producto.dart';
 import '../../repositorios/repositorio_menu.dart';
 import '../tema.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/panel_estado.dart';
 import '../widgets/tarjeta_producto.dart';
@@ -38,10 +41,14 @@ class _PantallaInicioState extends State<PantallaInicio> {
   MenuDelDia? _menu;
   int? _categoriaSeleccionada;
   bool _cargando = true;
+  bool _cargaInicial = true;
+  int _secuencia = 0;
+  Timer? _temporizadorBusqueda;
   String? _error;
 
   @override
   void dispose() {
+    _temporizadorBusqueda?.cancel();
     _busqueda.dispose();
     super.dispose();
   }
@@ -53,6 +60,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
   }
 
   Future<void> _cargar() async {
+    final int token = ++_secuencia;
     setState(() {
       _cargando = true;
       _error = null;
@@ -67,31 +75,72 @@ class _PantallaInicioState extends State<PantallaInicio> {
         ),
         widget.repositorio.menuDelDia(fecha),
       ]);
-      if (!mounted) return;
+      if (!mounted || token != _secuencia) return;
       setState(() {
         _categorias = resultados[0] as List<Categoria>;
         _productos = resultados[1] as List<Producto>;
         _menu = resultados[2] as MenuDelDia?;
         _cargando = false;
+        _cargaInicial = false;
       });
     } on ExcepcionApi catch (fallo) {
-      if (!mounted) return;
+      if (!mounted || token != _secuencia) return;
+      setState(() {
+        _error = fallo.mensaje;
+        _cargando = false;
+        _cargaInicial = false;
+      });
+    } catch (fallo) {
+      if (!mounted || token != _secuencia) return;
+      setState(() {
+        _error = mensajeDeError(fallo, 'No se pudo cargar el menú.');
+        _cargando = false;
+        _cargaInicial = false;
+      });
+    }
+  }
+
+  /// Recarga solo los productos (búsqueda y categorías) sin reemplazar el
+  /// árbol visual: el campo de búsqueda conserva el foco y no se disparan las
+  /// tres peticiones completas de `_cargar` por cada tecla.
+  Future<void> _cargarProductos() async {
+    final int token = ++_secuencia;
+    try {
+      final productos = await widget.repositorio.listarProductos(
+        _categoriaSeleccionada,
+        _busqueda.text.trim(),
+      );
+      if (!mounted || token != _secuencia) return;
+      setState(() {
+        _productos = productos;
+        _cargando = false;
+      });
+    } on ExcepcionApi catch (fallo) {
+      if (!mounted || token != _secuencia) return;
       setState(() {
         _error = fallo.mensaje;
         _cargando = false;
       });
-    } catch (_) {
-      if (!mounted) return;
+    } catch (fallo) {
+      if (!mounted || token != _secuencia) return;
       setState(() {
-        _error = 'No se pudo cargar el menú.';
+        _error = mensajeDeError(fallo, 'No se pudo cargar el menú.');
         _cargando = false;
       });
     }
   }
 
+  void _buscarProductos() {
+    _temporizadorBusqueda?.cancel();
+    _temporizadorBusqueda = Timer(
+      const Duration(milliseconds: 350),
+      _cargarProductos,
+    );
+  }
+
   void _elegirCategoria(int? id) {
     setState(() => _categoriaSeleccionada = id);
-    _cargar();
+    _cargarProductos();
   }
 
   Widget _chipCategoria(String etiqueta, int? id) {
@@ -118,32 +167,23 @@ class _PantallaInicioState extends State<PantallaInicio> {
     final nombre = Sesion.usuario?.nombre.split(' ').first ?? 'cliente';
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              'Cafetería ITSH',
-              style: TextStyle(
-                fontSize: 13,
-                color: TemaCafeteria.acento.withValues(alpha: 0.9),
-              ),
-            ),
-            Text('¡Hola, $nombre!'),
-          ],
-        ),
-      ),
       body: SafeArea(
         child: AnimatedBuilder(
           animation: widget.carrito,
           builder: (BuildContext context, Widget? _) {
             return Column(
               children: <Widget>[
+                EncabezadoPantalla(
+                  titulo: '¡Hola, $nombre!',
+                  subtitulo: 'Cafetería ITSH',
+                  ilustracion: ModuloIlustracion.inicio,
+                ),
                 Expanded(
                   child: PanelEstado(
-                    cargando: _cargando,
+                    cargando: _cargando && _cargaInicial,
                     error: _error,
                     mensajeVacio: '',
+                    alReintentar: _error == null ? null : _cargar,
                     child: RefreshIndicator(
                       onRefresh: _cargar,
                       child: LayoutBuilder(
@@ -220,7 +260,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
                                   labelText: 'Buscar producto',
                                   prefixIcon: Icon(IconosCafeteria.buscar),
                                 ),
-                                onChanged: (_) => _cargar(),
+                                onChanged: (_) => _buscarProductos(),
                               ),
                               const SizedBox(height: 16),
                               _tituloSeccion('Categorías', ancho),
@@ -242,37 +282,38 @@ class _PantallaInicioState extends State<PantallaInicio> {
                               if (_productos.isNotEmpty) ...<Widget>[
                                 _tituloSeccion('Productos', ancho),
                                 const SizedBox(height: 10),
-                                GridView.count(
-                                  crossAxisCount: 1,
+                                ListView.separated(
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
-                                  mainAxisSpacing: 12,
-                                  crossAxisSpacing: 12,
-                                  childAspectRatio: 3.1,
-                                  children: _productos
-                                      .map(
-                                        (producto) => TarjetaProducto(
-                                          producto: producto,
-                                          alAbrir: () =>
-                                              widget.alAbrirProducto(producto),
-                                          alAgregar: () {
-                                            widget.carrito.agregar(producto);
-                                            ScaffoldMessenger.maybeOf(
-                                              context,
-                                            )?.showSnackBar(
-                                              SnackBar(
-                                                content: Text(
-                                                  '${producto.nombre} agregado al carrito',
-                                                ),
-                                                duration: const Duration(
-                                                  seconds: 2,
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      )
-                                      .toList(),
+                                  padding: EdgeInsets.zero,
+                                  itemCount: _productos.length,
+                                  separatorBuilder: (
+                                    BuildContext contexto,
+                                    int indice,
+                                  ) => const SizedBox(height: 12),
+                                  itemBuilder: (BuildContext contexto, int indice) {
+                                    final producto = _productos[indice];
+                                    return TarjetaProducto(
+                                      producto: producto,
+                                      alAbrir: () =>
+                                          widget.alAbrirProducto(producto),
+                                      alAgregar: () {
+                                        widget.carrito.agregar(producto);
+                                        ScaffoldMessenger.maybeOf(
+                                          context,
+                                        )?.showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              '${producto.nombre} agregado al carrito',
+                                            ),
+                                            duration: const Duration(
+                                              seconds: 2,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  },
                                 ),
                               ],
                               const SizedBox(height: 8),

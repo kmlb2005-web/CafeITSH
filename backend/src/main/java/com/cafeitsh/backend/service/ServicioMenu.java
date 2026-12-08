@@ -104,6 +104,7 @@ public class ServicioMenu {
                 producto.isActivo(),
                 especial,
                 disponible,
-                new RespuestaCategoriaResumen(categoria.getId(), categoria.getNombre()));
+                new RespuestaCategoriaResumen(categoria.getId(), categoria.getNombre()),
+                producto.getImagen());
     }
 }

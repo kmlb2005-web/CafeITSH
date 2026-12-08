@@ -175,6 +175,8 @@ void main() {
     expect(pagos, <int>[7]);
     expect(find.text('Reintentar'), findsWidgets);
 
+    await tester.ensureVisible(find.text('Reintentar').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reintentar').last);
     await tester.pumpAndSettle();
 

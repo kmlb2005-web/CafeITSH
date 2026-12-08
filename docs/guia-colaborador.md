@@ -19,7 +19,7 @@ ADMIN y texto `Terminado`.
 
 Si un documento contradice al código, **informar la diferencia y esperar decisión**.
 
-## 2. Estado actual del sistema (29/11/2026)
+## 2. Estado actual del sistema (06/12/2026)
 
 ### Stack
 
@@ -42,6 +42,8 @@ Si un documento contradice al código, **informar la diferencia y esperar decisi
 - **Sprint 6** ✅ — frontend Flutter, rediseño visual y operaciones por rol.
 - **Ampliación 009** ✅ — operación completa por rol, búsqueda, menú del día, pago simulado, mostrador y borrado lógico; **ADMIN solo administra**.
 - **Ampliación 010** ✅ — limpieza física controlada, eliminación ADMIN de catálogos y usuarios no protegidos, y botón de cocina `Terminado` hacia `LISTO`.
+- **Sprint 7** ✅ (spec `013-rediseño-interfaces-responsivas`) — interfaces responsivas por ancho con la paleta actual y administración de imágenes de producto (carga multipart desde ADMIN, vista previa, visualización con fallback al ícono).
+- **Sprint 8** 🔄 (spec `014-correccion-mejora-integral-interfaces`) — corrección y mejora integral de las interfaces: funcionamiento real de botones/búsquedas/mensajes, reintentos, sesión expirada, navegación sin bucles, diseño centralizado en el tema, PWA instalable y auditoría por pantalla (`docs/auditoria-interfaz-sprint8.md`).
 
 ### Tablas y migraciones
 
@@ -52,6 +54,7 @@ Si un documento contradice al código, **informar la diferencia y esperar decisi
 | V3__crear_tablas_pedidos.sql | pedidos, pedido_items |
 | V4__crear_tabla_pagos_y_auditoria_cancelacion.sql | pagos y auditoría de cancelación/reembolso en pedidos |
 | V5__ampliar_operacion_por_rol.sql | `pedidos.tipo/cliente_nombre_mostrador/archivado`, `productos.activo/especial`, `menu_del_dia`, `menu_del_dia_producto`; borrado lógico sin `DELETE`/`DROP`/`TRUNCATE` |
+| V6__agregar_imagen_productos.sql | columna `productos.imagen` (`VARCHAR(255) NULL`) para la imagen subida por ADMIN |
 
 No se registró copia de seguridad previa a V5: debe hacerse antes de aplicarla en un entorno real. En local, Flyway la aplicó durante las pruebas.
 
@@ -68,12 +71,12 @@ La autorización se verifica siempre en el backend, nunca solo ocultando pantall
 
 ### Endpoints existentes
 
-Hay **40 endpoints** documentados con parámetros y códigos de error en `docs/endpoints-api.md`. Acceso vigente:
+Han **44 endpoints** documentados con parámetros y códigos de error en `docs/endpoints-api.md`. Acceso vigente:
 
 | Método y ruta | Acceso |
 |---|---|
 | `POST /api/auth/registro`, `POST /api/auth/login`, `GET /api/prueba` | público |
-| `GET /api/menu/categorias`, `GET /api/menu/productos?categoria=&nombre=`, `GET /api/menu/dia?fecha=` | público |
+| `GET /api/menu/categorias`, `GET /api/menu/productos?categoria=&nombre=`, `GET /api/menu/dia?fecha=`, `GET /api/imagenes/productos/{id}` | público |
 | `GET /api/auth/me` | autenticado |
 | `POST /api/pedidos`, `POST /api/pedidos/{id}/pago-simulado` | CLIENTE |
 | `GET /api/pedidos`, `GET /api/pedidos/{id}` | propios para CLIENTE; todos para CAJA/COCINA/ADMIN; `?archivado=true` solo ADMIN |
@@ -81,15 +84,15 @@ Hay **40 endpoints** documentados con parámetros y códigos de error en `docs/e
 | `POST /api/pedidos/{id}/cancelar` | CLIENTE dueño en `PENDIENTE`; CAJA en `PENDIENTE`/`PAGADO` |
 | `GET /api/cocina/pedidos`, `POST /api/pedidos/{id}/en-preparacion`, `POST /api/pedidos/{id}/listo` | COCINA |
 | `POST /api/pedidos/{id}/entregado` | COCINA, CAJA |
-| `/api/administracion/**`, `GET /api/menu/dia/{id}/productos`, `/api/usuarios`, `/api/categorias`, `/api/productos`, `DELETE /api/categorias/{id}`, `DELETE /api/productos/{id}`, `DELETE /api/usuarios/{id}` | ADMIN |
+| `/api/administracion/**`, `GET /api/menu/dia/{id}/productos`, `/api/usuarios`, `/api/categorias`, `/api/productos`, `DELETE /api/categorias/{id}`, `DELETE /api/productos/{id}`, `DELETE /api/usuarios/{id}`, `POST /api/productos/{id}/imagen` | ADMIN |
 
 > Pedidos: sin edición ni DELETE. Anticipación mínima de **10 minutos** (08:00–20:00, margen de cierre 15, sin alineación a grilla). El anticipado nace `PENDIENTE`; el de mostrador lo registra CAJA ya `PAGADO`, con hora inmediata y sin anticipación. El pago simulado es un endpoint separado que crea `Pago SIMULADO` y pasa `PENDIENTE → PAGADO`. El botón de cocina para `EN_PREPARACION → LISTO` dice **`Terminado`** e invoca `POST /api/pedidos/{id}/listo`: no existe estado `TERMINADO`. La eliminación ADMIN es física, respeta dependencias y conserva cuatro cuentas protegidas.
 
 ### Pruebas
 
-- Backend: **170 pruebas** en verde (`mvnw.cmd test`) y `mvnw.cmd package` BUILD SUCCESS, verificados por el agente contra la BD real; no hay H2 ni Testcontainers.
-- Frontend: `dart format .`, `flutter analyze` sin issues, `flutter test` (**44 pruebas**), `flutter build web` OK y HTTP 200 en `:5173`.
-- E2E contra el backend real: 56 chequeos sin fallos con los cuatro roles y los flujos 009, más 20 chequeos sin fallos de la ampliación 010 (`DELETE` por rol, cuentas protegidas, `Terminado → LISTO`). MySQL quedó limpio: 4 usuarios protegidos y 0 en el resto de tablas.
+- Backend: **195 pruebas** en verde (`mvnw.cmd test`) y `mvnw.cmd package` BUILD SUCCESS, verificados por el agente contra la BD real; no hay H2 ni Testcontainers.
+- Frontend: `dart format .`, `flutter analyze` sin issues, `flutter test` (**122 pruebas** en verde, incluidas las 11 del panel de Caja del Sprint 10 y las de acceso por plataforma del Sprint 11), `flutter build web` OK en modo panel y PWA del cliente (HTTP 200 en `:5173` verificado en el Sprint 8), y APK Android debug compilado en el Sprint 11.
+- E2E contra el backend real: 56 chequeos sin fallos con los cuatro roles y los flujos 009, 20 chequeos sin fallos de la ampliación 010 (`DELETE` por rol, cuentas protegidas, `Terminado → LISTO`) y 13 chequeos sin fallos del Sprint 013 (subida/servido de imágenes, 400/401/403/404 y menú). Las cuatro cuentas protegidas permanecen intactas; `mvnw.cmd test` acumula datos de prueba en la BD local (residuo documentado en `docs/bitacora-desarrollo.md`; sin limpieza sin autorización).
 
 ## 3. Cómo se trabaja (ciclo por sprint)
 

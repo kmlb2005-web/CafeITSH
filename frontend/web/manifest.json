@@ -1,12 +1,12 @@
 {
-    "name": "cafeitsh_app",
-    "short_name": "cafeitsh_app",
+    "name": "Cafetería ITSH",
+    "short_name": "Cafetería ITSH",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#0B1F44",
+    "theme_color": "#0B1F44",
+    "description": "Pedidos anticipados de la cafetería del ITSH.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -11,6 +11,13 @@ spring:
     enabled: true
     locations: classpath:db/migraciones
 
+  servlet:
+    multipart:
+      # Límite del contenedor; el límite de negocio (2 MB) se valida en
+      # ServicioImagenProducto para responder 400 con mensaje en español.
+      max-file-size: 3MB
+      max-request-size: 4MB
+
   jpa:
     hibernate:
       ddl-auto: validate
@@ -37,6 +44,10 @@ cafeitsh:
   # dominio real del frontend al desplegar (nunca usar "*").
   cors:
     origenes-permitidos: http://localhost:3000,http://localhost:5173,http://localhost:8080,http://localhost:8081
+  # Imágenes de productos (spec 013): directorio de archivos subidos.
+  # Relativo al directorio de trabajo; ignorado por Git.
+  imagenes:
+    directorio: imagenes
 # Asistente IA (OpenRouter) - ver specs/012-agente-ia-admin/spec.md
 openrouter:
   api-key: ${OPENROUTER_API_KEY:}

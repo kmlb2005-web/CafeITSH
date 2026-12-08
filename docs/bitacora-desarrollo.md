@@ -3,7 +3,7 @@
 Registro de los avances del proyecto. Cada módulo se cierra con sus pruebas
 ejecutadas y queda pendiente de autorización para continuar.
 
-Estado general: **Sprints 0 a 6 completados y verificados** · Ampliación 009 implementada y verificada con **ADMIN solo administra** y ampliación 010 (30/11/2026) implementada y verificada con limpieza física controlada, eliminación ADMIN y `Terminado` en cocina: backend 170 pruebas en verde y `mvnw.cmd package` BUILD SUCCESS; frontend 44 pruebas, `flutter analyze` sin issues y `flutter build web` OK. HTTP 200 en `:5173`, E2E 009 con 56 chequeos y E2E 010 con 20 chequeos, sin fallos. MySQL limpio (4 usuarios protegidos, resto 0); pendientes de revisión visual y commit autorizado.
+Estado general: **Sprints 0 a 7 completados y verificados** · Ampliación 009 (ADMIN solo administra), ampliación 010 (30/11/2026: limpieza física controlada, eliminación ADMIN y `Terminado` en cocina), ampliación 012 (04/12/2026: asistente IA de ADMIN), corrección de métodos HTTP (06/12/2026) y **Sprint 7** (06/12/2026, spec 013: interfaces responsivas con la paleta actual e imágenes de producto por carga de archivo) implementados y verificados: backend **195 pruebas** en verde y `mvnw.cmd package` BUILD SUCCESS; frontend **66 pruebas**, `flutter analyze` sin issues y `flutter build web` OK. HTTP 200 en `:5173`, E2E 009 con 56 chequeos, E2E 010 con 20 chequeos y E2E 013 con 13 chequeos, sin fallos. Las 4 cuentas protegidas intactas; el residuo de datos de prueba que acumula `mvnw.cmd test` está documentado en la sección del Sprint 7 (sin limpieza sin autorización). Pendientes de revisión visual y commit autorizado.
 
 ---
 
@@ -741,3 +741,156 @@ eliminación ADMIN y ese texto.
 - **Frontend:** widget `AsistenteIaAdmin` reutilizado en Inicio Admin y en pesta?a `Asistente IA` de Administraci?n; repositorio/modelos nuevos; correcciones de UTF-8 y montos formateados con `Formato.dinero`.
 - **Verificaci?n ejecutada:** `mvnw.cmd -q test` con MySQL real, `DB_PASSWORD` y `JWT_SECRET` ? **174 pruebas, 0 fallos, 0 errores**. `flutter analyze` ? sin issues. `flutter test -r compact` ? **47 pruebas en verde**.
 - **Pendientes:** reiniciar proceso backend para cargar el nuevo cliente OpenRouter; prueba manual en navegador con `OPENROUTER_API_KEY`; no commit/push.
+
+
+
+## Correccion de metodos HTTP no soportados (06/12/2026) - implementada y verificada (sin commit)
+
+- **Objetivo:** que un metodo HTTP no soportado responda su codigo real (405) en lugar de 500 "Error interno del servidor".
+- **Sintoma reportado:** `GET http://localhost:8081/api/auth/login` devolvia 500.
+- **Causa raiz:** `ManejadorErrores` declaraba `@ExceptionHandler(Exception.class)`, que capturaba `HttpRequestMethodNotSupportedException` antes de que Spring pudiera responder 405. El mismo agujero afectaba a `HttpMediaTypeNotAcceptableException` (406), `MissingServletRequestParameterException` y `ServletRequestBindingException` (400).
+- **Backend:** `exception/ManejadorErrores.java` agrega cuatro manejadores especificos antes del generico. No se toco `ConfiguracionSeguridad`, ni estados, ni migraciones, ni autenticacion, ni dependencias.
+- **Documentacion:** `docs/endpoints-api.md` suma los codigos 405 y 406 y aclara que login y registro son exclusivos `POST`.
+- **Pruebas nuevas:** `controller/ControladorMetodosTests.java` (5 pruebas: 405 en GET/DELETE de login y registro, 401 en PUT /api/prueba, 406 con `Accept: application/xml`).
+- **Datos:** se crearon las cuatro cuentas protegidas que faltaban en esta base (234 cuentas de prueba y ninguna oficial), via `POST /api/usuarios` con un ADMIN existente, para que `ControladorOperacionPorRolTests` pudiera resolver `caja@cafeitsh.mx`: `admin@cafeitsh.mx / Admin123!` (ADMIN), `caja@cafeitsh.mx / Caja123!` (CAJA), `cocina@cafeitsh.mx / Cocina123!` (COCINA) y `cliente@cafeitsh.mx / Cliente123!` (CLIENTE). Las cuatro inician sesion con 200. Sin borrados ni cambios de volumen.
+- **Verificacion ejecutada:** `mvnw.cmd test` con MySQL real, `DB_PASSWORD` y `JWT_SECRET` -> **179 pruebas, 0 fallos, 0 errores**; `mvnw.cmd package` -> **BUILD SUCCESS**. En vivo: `GET`/`DELETE /api/auth/login` -> 405 y `POST /api/auth/login` -> 200.
+- **Pendientes:** sin commit ni push; queda pendiente la revision visual humana.
+
+
+
+## Sprint 7 — Rediseño e implementación de interfaces responsivas (06/12/2026) — implementado y verificado (sin commit)
+
+- **Objetivo:** interfaces modernas y responsivas con la identidad existente, más administración de imágenes de productos por carga de archivo (upload).
+- **Spec asociada:** `specs/013-rediseño-interfaces-responsivas/spec.md` (aprobada el 06/12/2026). Al cierre, las seis historias **HU-01…HU-06 quedaron *Verificadas*** con sus pruebas ejecutadas; el plan en `docs/sprints.md` pasó a *completado*.
+- **Decisiones del usuario (06/12/2026):** solo la paleta/identidad de `docs/DESIGN.md`; los PDFs de pantallas y borradores previos quedan descartados como referencia; imágenes por **carga de archivo** (sustituye al enfoque por URL del Sprint 1); sin dependencias nuevas (selección de archivo en web con `dart:html`; `file_picker` para móvil queda fuera de alcance pendiente de autorización).
+- **Backend (HU-03):**
+  - Migración `V6__agregar_imagen_productos.sql` (columna `productos.imagen VARCHAR(255) NULL`); Flyway validó **6 migraciones**.
+  - `POST /api/productos/{id}/imagen` (ADMIN, multipart campo `archivo`): tipos `image/jpeg|png|webp|gif`, máximo **2 MB**, nombre con `UUID`, reemplazo que borra el archivo anterior; 400 en español por tipo/tamaño, 403 rol, 404 producto.
+  - `GET /api/imagenes/productos/{id}` (público): sirve bytes con su `Content-Type`; 404 si no existe o no tiene imagen.
+  - `RespuestaProducto` agrega `imagen` (los DTO de alta/edición no lo reciben); `spring.servlet.multipart` 2MB/3MB; directorio configurable `cafeitsh.imagenes.directorio` (por defecto `imagenes/`, ignorado por Git); `GET /api/imagenes/** → permitAll`.
+  - Pruebas nuevas de servicio y MockMvc (tipo/tamaño/404/reemplazo, 401/403/200).
+- **Frontend (HU-01, HU-02, HU-04, HU-05, HU-06):**
+  - `Producto`/`ProductoAdmin` incluyen `imagen`; widget `ImagenProducto` con imagen de red y **fallback** al ícono actual si no hay imagen o falla la carga (tarjeta de menú y detalle).
+  - Carga desde administración: selección de archivo por plataforma (`core/plataforma/seleccion_imagen.dart`; web `dart:html`, móvil informa que está disponible en la versión web), vista previa local, validación de tipo/tamaño en cliente, `ClienteApi.enviarArchivo` (multipart condicional por plataforma) y `RepositorioAdministracion.subirImagenProducto`; si la subida falla tras guardar, se avisa sin descartar el producto.
+  - Responsividad: `PantallaInicio` pasó de `GridView` de relación fija a lista de altura intrínseca (corrige desborde de 26 px en 360) y `PantallaDetalleProducto` envuelve `ControlCantidad` en `FittedBox` (corrige desborde de 5,5 px en 360); el selector nulo de imagen ahora muestra aviso al usuario. Se conservan claves, callbacks y componentes (`TemaCafeteria`, `TarjetaCafeteria`, `TarjetaProducto`, `PanelEstado`, `ControlCantidad`).
+- **Pruebas ejecutadas:**
+  - Backend, desde `backend/` con MySQL real, `DB_PASSWORD` y `JWT_SECRET`: `mvnw.cmd test` → **195 pruebas, 0 fallos y 0 errores**; `mvnw.cmd package` → **BUILD SUCCESS**.
+  - Frontend, desde `frontend/`: `dart format .` (9 archivos ajustados); `flutter analyze` → `No issues found!`; `flutter test` → **66 pruebas en verde** (47 previas + 19 nuevas de imágenes y responsividad); `flutter build web` → `√ Built build\web`; `http://localhost:5173` → **HTTP 200** con el código actual (se reemplazó el servidor dev antiguo).
+- **E2E manual de imágenes (T6.3, autorizado en el plan):** backend real en `:8081` con MySQL, script temporal fuera del repositorio: **13 chequeos, 0 fallos** — login ADMIN; categoría y 2 productos de prueba; subida multipart → 200 con `imagen`; servido público sin token → 200 `image/png` con bytes; producto sin imagen y producto inexistente → 404; archivo `.txt` → 400 en español; sin token → 401; CLIENTE → 403; reemplazo → 200; menú público con `imagen` y con `null`. Limpieza posterior verificada: 0 usuarios/categorías/productos E2E, 0 archivos en `imagenes/`, 4 cuentas protegidas intactas y auto-borrado del ADMIN bloqueado con 403 (spec 010).
+- **Documentación:** `docs/endpoints-api.md` pasó de **42 a 44 endpoints** (subida y servido de imagen + campo `imagen`); spec 013 (estados), `docs/sprints.md` (cierre), esta bitácora y `AGENTS.md`/`docs/guia-colaborador.md` al cierre.
+- **Observación (preexistente, fuera del alcance):** `mvnw.cmd test` deja datos de prueba en MySQL (hoy: 602 usuarios de los cuales solo 4 son las cuentas oficiales, 329 categorías, 314 productos — 4 con `imagen` pero sin archivo—, 180 pedidos y 88 pagos). Ya estaba documentado el 06/12/2026 ("234 cuentas de prueba"); cada corrida de pruebas lo incrementa. No se borró nada sin autorización; conviene una tarea aparte para que las pruebas limpien sus datos (o una limpieza controlada tipo spec 010).
+- **Pendientes:** revisión visual humana de anchos y flujo de imágenes; commit/push no autorizados; `file_picker` para móvil pendiente de autorización.
+
+## Sprint 8 — Corrección y mejora integral de las interfaces (06/12/2026) — implementado y verificado (sin commit)
+
+- **Objetivo:** revisión integral de las 18 pantallas en diseño visual (A), funcionamiento real de botones/formularios/enlaces/búsquedas/mensajes (B), responsividad y PWA (C) y criterio de calidad por pantalla (D), sin funcionalidades nuevas.
+- **Spec asociada:** `specs/014-correccion-mejora-integral-interfaces/spec.md` (aprobada el 06/12/2026). HU-01 y HU-03 quedaron *Verificadas*; HU-02/HU-04 en curso con la E2E manual en navegador pendiente. Plan en `docs/sprints.md`.
+- **Decisiones (06/12/2026):** Sprint 8 + spec 014 con el Sprint 7 intacto; se conserva la paleta de `docs/DESIGN.md`; PWA sin modo offline; sin dependencias ni cambios de contrato.
+- **Auditoría (entregable T2.1):** `docs/auditoria-interfaz-sprint8.md` con la matriz de las 18 pantallas y los hallazgos priorizados (F1–F17 funcionamiento, N1–N5 navegación, D1–D8/D11 diseño, W1–W3 PWA).
+- **Correcciones de funcionamiento (B):**
+  - `PanelEstado` con `alReintentar` real en inicio, mis pedidos, administración, administración-inicio, entregas y experiencia de rol (antes "Entendido" era inerte).
+  - Buscadores de inicio y caja: debounce de 350 ms, guardia de secuencia (descarta respuestas viejas), carga inicial separada (el campo ya no se desmonta por tecla) y la búsqueda solo recarga productos en lugar de los cuatro destinos de caja.
+  - Diálogo de cobro de CAJA se cierra tras el pago exitoso (antes quedaba abierto y un reintento daba 409); el registro de mostrador usa un indicador propio (`_registrando`) sin bloquear la pantalla.
+  - Mensajes reales del backend (`mensajeDeError`) en los 30 `catch` genéricos de pantallas y formularios, incluidos los de red ("No se pudo conectar con el servidor.").
+  - Expiración de sesión (401): `Sesion.cerrarPorExpiracion()` notifica a `main.dart`, que limpia carrito/avisos, cierra rutas apiladas y regresa a la bienvenida (antes la app quedaba "logueada" con sesión muerta).
+  - Avisos: "Ver pedido" abre el pedido del aviso (`GET /api/pedidos/{id}`) con respaldo a la pestaña de pedidos.
+  - Navegación Estado↔Listo con `pushReplacement` (sin apilar pantallas ni timers) y limpieza de la pila tras pagar; sondeo detenido en estados finales.
+  - "Repetir pedido" solo para `ENTREGADO`; línea de tiempo de `CANCELADO` honesta (Pendiente → Cancelado); perfil en error con Reintentar y Cerrar sesión; diálogos de formulario con botón "Cerrar".
+  - Menú del día: validación `AAAA-MM-DD` en Consultar y Crear, productos inactivos fuera del dropdown, y sin controladores filtrados en diálogos.
+  - Administración: las cuentas ADMIN/CLIENTE de la lista ya no ofrecen Editar/Desactivar/Eliminar (solo CAJA y COCINA, spec 009), evitando la degradación de rol.
+  - Tarjetas de inicio de CAJA/ADMIN navegan a su destino; carrito con "Eliminar" explícito por ítem; estado vacío de Mis pedidos dentro del RefreshIndicator.
+- **Diseño (A):** tokens tipográficos y de radios en `TemaCafeteria`; eliminados `Colors.red`/`Colors.white70`; chip `Especial` en naranja (DESIGN §3); margen duplicado de `TarjetaProducto`; pasos de compra unificados en `PasosCompra`; ramas muertas de `_tiempo` en cocina eliminadas.
+- **PWA (C):** `manifest.json` con nombre *Cafetería ITSH*, descripción real, tema/fondo `#0B1F44`, orientación `any`; `index.html` con `theme-color` y título iOS; `flutter build web` con manifest, iconos y `flutter_service_worker.js` verificados; HTTP 200 en `:5173`.
+- **Pruebas ejecutadas:**
+  - Frontend, desde `frontend/`: `dart format .`; `flutter analyze` → `No issues found!`; `flutter test` → **78 pruebas en verde** (66 previas + 8 de interacción en `test/ui/correcciones_sprint8_test.dart` + 4 del rediseño en `test/ui/pedidos_archivados_test.dart`); `flutter build web` → `√ Built build\web`.
+  - Backend, desde `backend/` con MySQL real, `DB_PASSWORD` y `JWT_SECRET`: `mvnw.cmd test` → **195 pruebas, 0 fallos y 0 errores**; `mvnw.cmd package` → **BUILD SUCCESS**.
+- **Pendientes:** E2E manual por rol en navegador (T2.2/T4.3); revisión visual humana; commit/push no autorizados; recuperación del menú del día en borrador (requiere ampliar contrato, pendiente de decisión); `file_picker` móvil; modo offline.
+
+### Rediseño de Pedidos archivados (06/12/2026, spec 014 T1.4)
+
+- Solicitud del usuario con referencia visual: encabezado "Pedidos archivados" + "Consulta tus pedidos anteriores" con ilustración decorativa, pestañas tipo pastilla (Historial seleccionada en archivados), tarjetas horizontales con icono, folio, fecha, productos, total, etiqueta de estado y flecha de detalle, y pie "Mostrando X – Y de Z pedidos".
+- Implementado en la pantalla compartida `PantallaMisPedidos` (parámetros nuevos `subtitulo` y `pestanaInicial`), con `navegacion_principal` pasando la pestaña Historial para ADMIN.
+- Detalle del pedido archivado en diálogo de solo lectura con los datos ya cargados: el endpoint de pedidos por id excluye archivados y no se inventó backend nuevo.
+- Paginación **local** de 8 por página sobre la lista ya cargada (el endpoint no pagina); los controles se deshabilitan cuando hay una sola página. Sin cambios de lógica de pedidos.
+- Responsividad corregida a 360 px (etiqueta y flecha pasan a fila propia; textos de metadatos con elipsis). Pruebas nuevas: `frontend/test/ui/pedidos_archivados_test.dart` (4).
+
+### Estandarización de encabezados (07/12/2026, spec 014 T1.5)
+
+- Solicitud del usuario: todos los encabezados con fondo claro, título azul marino, subtítulo gris azulado e ilustración del módulo a la derecha (la imagen de referencia no llegó en el mensaje; se siguió la descripción escrita).
+- Nuevo componente reutilizable `frontend/lib/ui/widgets/encabezado_pantalla.dart`: `EncabezadoPantalla` (título, subtítulo, ilustración, acciones, franja inferior y botón volver automático según la ruta) e `IlustracionModulo` (mismo estilo gráfico por módulo: halos azules, caja azul marino, insignia y chispa naranja; sin assets nuevos).
+- Aplicado en las 17 interfaces (inicio, carrito, detalle de producto, pago y recogida, estado de pedido, pedido listo, avisos, perfil, caja con sus pestañas, cocina, entregas, menú del día, administración, panel de administración, experiencia por rol, bienvenida y pedidos/mis pedidos). Se eliminó `encabezado_rol.dart` (sin uso) y los `AppBar` azules.
+- Funcionalidad conservada: pestañas de caja dentro del encabezado, cierre de sesión en administración y experiencia por rol, y botón de volver en las pantallas empujadas (carrito, pago, detalle, estado de pedido, pedido listo).
+- Responsividad: título 22/subtítulo 13/ilustración 64–80 en móvil; 28/15/120 en escritorio. Las pestañas de caja pasaron a listas desplazables al reducirse la altura útil (corrige desborde vertical en pantallas cortas).
+- Pruebas nuevas: `frontend/test/ui/encabezados_test.dart` (5). Total frontend: **83 pruebas** en verde; `flutter analyze` sin issues; `flutter build web` OK.
+
+## Rediseño del módulo Caja (07/12/2026, spec 015) — implementado y verificado (sin commit)
+
+- **Objetivo:** apariencia moderna, limpia y ordenada para Caja: nombres comerciales reales de los productos, sección Capturar sin el muro de etiquetas naranjas y encabezado con identidad visual propia, conservando Capturar, Cobrar y Corte.
+- **Spec asociada:** `specs/015-rediseno-modulo-caja/spec.md`, aprobada por el usuario el 07/12/2026 (encabezado **azul**, limpieza de datos **autorizada**, documentación como spec 015).
+- **Diagnóstico de los nombres:** la interfaz ya mostraba `producto.nombre` sin concatenar nada; los nombres `Cafe Americano231144543645` venían de **datos de prueba** que las suites de integración del backend crean en MySQL con sufijos `System.nanoTime()` y nunca borran (residuo ya documentado en el Sprint 7). Se corrigió en el origen de los datos, no ocultando caracteres en la interfaz.
+- **Cambios frontend:** `EncabezadoPantalla` ganó colores opcionales (`colorFondo`, `colorTitulo`, `colorSubtitulo`, `colorIcono`) y `IlustracionModulo` un modo `sobreOscuro`; Caja usa la banda `TemaCafeteria.azulCaja` (`#123A66`) con texto blanco e indicador naranja, sin afectar al resto de los módulos. En Capturar se sustituyeron los `ChoiceChip` de categorías por un selector desplegable neutro, los chips informativos por insignias blancas con borde, las tarjetas de producto por filas compactas y uniformes (nombre visible, categoría y precio, control de cantidad compacto) y la barra de total por una tarjeta neutra. `ControlCantidad` agregó la variante `compacto` sin cambiar su comportamiento; `IconosCafeteria.desplegar` centraliza el icono del selector. `TemaCafeteria` centraliza `azulCaja` y `azulCajaSuave`.
+- **Archivos modificados:** `frontend/lib/ui/pantallas/pantalla_caja.dart`, `frontend/lib/ui/widgets/encabezado_pantalla.dart`, `frontend/lib/ui/widgets/control_cantidad.dart`, `frontend/lib/ui/widgets/iconos_cafeteria.dart`, `frontend/lib/ui/tema.dart`, `docs/DESIGN.md`, `AGENTS.md`. **Creados:** `specs/015-rediseno-modulo-caja/spec.md` y `frontend/test/ui/caja_rediseno_test.dart` (4 pruebas).
+- **Datos (limpieza autorizada, procedimiento de la spec 010):** respaldo previo fuera del repositorio en `C:\Users\tsssb\AppData\Local\Temp\opencode\cafeitsh_db_antes_rediseno_caja_20261207.sql` (250 KB, tomado antes de borrar; el archivo del 29/11 se conserva). Residuo verificado antes de borrar: **382 productos** con sufijos numéricos. Se borraron pagos, ítems, pedidos, menús del día y sus relaciones, productos, categorías y usuarios no protegidos; `flyway_schema_history` intacto y sin `DROP`/`TRUNCATE` ni borrado de volúmenes. Verificación final: **4 cuentas protegidas** (`admin`, `caja`, `cocina`, `cliente`), 0 en pedidos/pagos/menús y **15 productos** con **5 categorías** sembrados con nombres comerciales (Café americano, Capuchino, Café con leche, Espresso, Chocolate caliente, Agua natural, Jugo de naranja, Frappé de café, Croissant, Concha, Cuernito, Sándwich de jamón, Sándwich de pollo, Pay de queso, Galleta de chocolate). UTF-8 verificado por hex.
+- **Pruebas ejecutadas:**
+  - Frontend, desde `frontend/`: `dart format --output=none --set-exit-if-changed .` → 88 archivos, 0 cambios; `flutter analyze` → `No issues found!`; `flutter test` → **87 pruebas en verde** (83 previas + 4 de `caja_rediseno_test.dart`); `flutter build web` → `√ Built build\web`.
+  - Backend, desde `backend/` con MySQL real, `DB_PASSWORD` y `JWT_SECRET`: `mvnw.cmd test` → **195 pruebas, 0 fallos y 0 errores**; `mvnw.cmd package` → **BUILD SUCCESS** (195 pruebas). La primera corrida de `package` falló con 409 en `ControladorOperacionPorRolTests` porque la corrida anterior ya había creado el menú del día: es el residuo preexistente de las pruebas, no una regresión; tras limpiar la base volvió a pasar.
+  - E2E de API con el backend real en `:8081`: login CAJA 200, `GET /api/menu/productos` → 15 productos con nombres limpios, `GET /api/pedidos` → 0, `GET /api/caja/corte` → total 0.
+- **Pendientes:** revisión visual humana del nuevo diseño; commit/push no autorizados; las suites del backend siguen dejando residuo en MySQL en cada corrida (tras esta se dejó limpia; conviene una tarea aparte para que las pruebas limpien sus datos).
+
+## Sprint 9 — Rediseño visual integral del módulo Caja (07/12/2026) — implementado y verificado (sin commit)
+
+- **Objetivo:** elevar la calidad visual del módulo Caja con una disposición de escritorio real: catálogo y pedido actual en dos paneles, barra fija en anchos menores, tarjetas de producto uniformes, Cobrar agrupado y Corte como tablero, conservando todas las operaciones y cálculos.
+- **Spec asociada:** `specs/016-rediseno-visual-caja/spec.md` (aprobada por el usuario el 07/12/2026 con el plan en el chat). HU-01, HU-02 y HU-03 *Verificadas*. Plan en `docs/sprints.md`; cierre autorizado por el usuario el 07/12/2026.
+- **Decisiones:** solo presentación; sin cambios de lógica, cálculos, registros, repositorios, backend, contratos ni migraciones; sin dependencias nuevas; sin commit ni push.
+- **Cambios frontend:**
+  - Capturar adaptable: con ≥ 900 px de contenido, catálogo a la izquierda y panel fijo de **Pedido actual** (360 px) a la derecha; debajo, una columna con barra inferior fija (total + `Registrar y cobrar` siempre visibles).
+  - Catálogo en cuadrícula de 1–3 columnas con tarjetas uniformes (nombre, categoría y precio jerarquizados), estado seleccionado con tinte azul y borde acentuado, y toque en la tarjeta para sumar; se retiró el ícono repetido por producto.
+  - Panel del pedido con líneas (cantidad, nombre, precio unitario, subtotal y quitar), contador, total grande, botón principal y aviso discreto cuando hay artículos fuera del filtro actual.
+  - `ControlCantidad` rediseñado como píldora compacta (menos deshabilitado en cero, más naranja).
+  - Cobrar agrupado en **Por cobrar** y **Pagados · pendientes de entrega**, con insignia de estado, folio, cliente, tipo, hora de entrega y acciones jerarquizadas.
+  - Corte con tarjeta azul de resumen (total cobrado, fecha, pagos, cancelados y monto cancelado) y desglose por método en filas.
+  - Insignias de último folio y pedidos por cobrar integradas a la banda azul del encabezado; tokens `sombraTarjeta`/`sombraBarra` en `TemaCafeteria`; iconos `cerrar` e `informacion` centralizados.
+- **Archivos creados:** `specs/016-rediseno-visual-caja/spec.md`, `frontend/test/ui/caja_sprint9_test.dart` (10 pruebas).
+- **Archivos modificados:** `frontend/lib/ui/pantallas/pantalla_caja.dart`, `frontend/lib/ui/widgets/control_cantidad.dart`, `frontend/lib/ui/tema.dart`, `frontend/lib/ui/widgets/iconos_cafeteria.dart`, `docs/sprints.md`, `docs/DESIGN.md`, `docs/guia-colaborador.md`, `AGENTS.md`.
+- **Pruebas ejecutadas:**
+  - Frontend, desde `frontend/`: `dart format .` sin cambios pendientes; `flutter analyze` → `No issues found!`; `flutter test` → **97 pruebas en verde** (87 previas + 10 nuevas de `caja_sprint9_test.dart`); `flutter build web` → `√ Built build\web`.
+  - Backend: sin cambios de código, no se ejecutó.
+- **Hallazgo (sin corregir, requiere autorización):** el total de Capturar suma solo los productos visibles con el filtro/búsqueda actual, mientras el pedido enviado incluye todos los seleccionados. Es una inconsistencia previa a este sprint; el panel nuevo la advierte con una nota, y corregir el cálculo exige autorización aparte.
+- **Pendientes:** revisión visual humana; corrección del total filtrado (si se autoriza); commit/push no autorizados.
+
+## Sprint 10 — Mejora integral del panel Caja (07/12/2026, spec 017) — implementado y verificado (sin commit)
+
+- **Objetivo:** convertir el rediseño visual de Caja en un panel de cajero confiable: total real frente al pedido enviado, pedido completo, búsqueda y reintentos, búsqueda/orden y detalle en Cobrar, Corte por fecha e imagen del producto en el catálogo.
+- **Spec asociada:** `specs/017-mejora-panel-caja/spec.md` (aprobada el 07/12/2026 con «hazlo»). Historias HU-01 a HU-05 *Verificadas* en la spec.
+- **Cambios frontend (solo presentación, sin tocar repositorios ni contratos):**
+  - Capturar: el total suma todas las cantidades seleccionadas aunque el filtro oculte productos, el panel lista todas las líneas, la búsqueda se puede limpiar con indicador y mensaje vacío, y la cancelación conserva la solicitud para reintento.
+  - Cobrar: búsqueda por folio o cliente, selector de orden y contadores; cada pedido se expande para ver sus productos.
+  - Corte: consulta por fecha con regreso a hoy, conservando el corte visible si falla.
+  - Catálogo: imagen real del producto con respaldo cuando no existe.
+  - Banda azul compartida `PestanasAzules` en Administración, Caja y Pedidos/Historial, con etiquetas blancas e indicador naranja.
+- **Archivos del sprint:** `frontend/lib/ui/pantallas/pantalla_caja.dart`, `frontend/lib/ui/widgets/pestanas_azules.dart` (nuevo), `frontend/lib/ui/widgets/iconos_cafeteria.dart`, `frontend/lib/ui/pantallas/pantalla_administracion.dart`, `frontend/lib/ui/pantallas/pantalla_mis_pedidos.dart`, `frontend/lib/ui/tema.dart`; pruebas `frontend/test/ui/caja_sprint10_test.dart` y `frontend/test/ui/pestanas_azules_test.dart` (nuevas); documentación `specs/017-mejora-panel-caja/spec.md`, `docs/sprints.md`, `docs/DESIGN.md`, `docs/guia-colaborador.md` y `AGENTS.md`.
+- **Pruebas ejecutadas:**
+  - `flutter test test/ui/caja_sprint10_test.dart` → **11 pruebas en verde** (total, búsqueda, Cobrar, detalle, corte por fecha, imagen y anchos 360/430/600/900/1200).
+  - La suite completa del frontend (**122 pruebas**) pasa e incluye estas pruebas; `flutter analyze` sin issues y `flutter build web` OK.
+  - Backend: sin cambios de código, no se ejecutó.
+- **Cierre:** autorizado por el usuario el 07/12/2026 al pedir documentar los sprints pendientes y subir los cambios.
+
+## Sprint 11 — App del cliente y web para los roles internos (07/12/2026, spec 018) — implementado y verificado (sin commit)
+
+- **Objetivo:** con un solo proyecto Flutter, generar la app del CLIENTE (APK Android con orientación vertical fija y PWA instalable) y la web interna para ADMIN, CAJA y COCINA, con acceso estricto por plataforma.
+- **Spec asociada:** `specs/018-app-cliente-web-internos/spec.md` (aprobada por el usuario el 07/12/2026 con «implementa los cambios»).
+- **Decisiones del usuario:** APK Android + PWA para el cliente; acceso estricto por plataforma; un solo proyecto Flutter; orientación vertical fija.
+- **Cambios frontend:**
+  - `lib/config/modo_aplicacion.dart`: `ModoAplicacion { cliente, panel }` resuelto por `--dart-define=MODO_APP`, con web = panel y app nativa = cliente por defecto.
+  - `lib/core/acceso/acceso_por_plataforma.dart`: matriz rol × modo y mensajes de rechazo; la app del cliente solo admite CLIENTE y el panel solo ADMIN/CAJA/COCINA.
+  - `pantalla_bienvenida.dart`: tras el login se valida el rol; si no corresponde se cierra la sesión local y se muestra el mensaje. El registro de cuentas se oculta en el panel.
+  - `configuracion_api.dart`: `API_BASE_URL` sigue ganando; web `localhost:8081`, emulador Android `10.0.2.2:8081`, resto `localhost:8081`.
+  - Android: permiso `INTERNET` en el manifest principal, etiqueta `Cafetería ITSH`, `screenOrientation="portrait"` y HTTP en claro solo en debug.
+- **Archivos creados:** `specs/018-app-cliente-web-internos/spec.md`, `frontend/lib/config/modo_aplicacion.dart`, `frontend/lib/core/acceso/acceso_por_plataforma.dart`, `frontend/test/core/acceso_por_plataforma_test.dart`, `frontend/test/config/configuracion_api_test.dart` y `frontend/test/ui/acceso_plataforma_test.dart`.
+- **Archivos modificados:** `frontend/lib/config/configuracion_api.dart`, `frontend/lib/ui/pantallas/pantalla_bienvenida.dart`, `frontend/android/app/src/main/AndroidManifest.xml`, `frontend/android/app/src/debug/AndroidManifest.xml`, `frontend/README.md`, `docs/sprints.md`, `docs/AGENTS.md` y `AGENTS.md`.
+- **Pruebas ejecutadas:**
+  - Frontend, desde `frontend/`: `dart format .` (1 archivo ajustado); `flutter analyze` → `No issues found!`; `flutter test` → **122 pruebas en verde**; `flutter build web --dart-define=MODO_APP=panel` → OK; `flutter build web --dart-define=MODO_APP=cliente` → OK; `flutter build apk --debug` → `√ Built build\app\outputs\flutter-apk\app-debug.apk` (~150.8 MB, 229.3 s).
+  - Backend: sin cambios de código, no se ejecutó.
+- **Pendientes:** probar el APK en emulador o dispositivo físico contra el backend; aceptar las licencias de Android faltantes (`flutter doctor --android-licenses`); firma de producción, iconos y publicación en Play Store; despliegue real de los dos builds web; revisión visual humana; commit/push no autorizados.
+
+

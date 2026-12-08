@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../core/red/excepciones.dart';
 import '../../modelos/formato.dart';
 import '../../modelos/menu_del_dia.dart';
 import '../../modelos/producto.dart';
 import '../../repositorios/repositorio_menu.dart';
 import '../tema.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/panel_estado.dart';
 
@@ -42,8 +44,15 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
       _cargando = true;
       _error = null;
     });
+    final fecha = _fecha.text.trim();
+    if (!_fechaValida(fecha)) {
+      setState(() {
+        _error = 'Escribe una fecha válida AAAA-MM-DD.';
+        _cargando = false;
+      });
+      return;
+    }
     try {
-      final fecha = _fecha.text.trim();
       final resultados = await Future.wait<dynamic>(<Future<dynamic>>[
         widget.repositorio.menuDelDia(fecha),
         widget.repositorio.listarProductosAdministracion(),
@@ -66,14 +75,17 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
               );
         _cargando = false;
       });
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo cargar el menú del día.';
+        _error = mensajeDeError(fallo, 'No se pudo cargar el menú del día.');
         _cargando = false;
       });
     }
   }
+
+  bool _fechaValida(String fecha) =>
+      RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(fecha);
 
   Future<void> _asignarMenu(MenuDelDia menu) async {
     final productos = await widget.repositorio.listarProductosMenu(menu.id);
@@ -92,7 +104,7 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
 
   Future<void> _crear() async {
     final fecha = _fecha.text.trim();
-    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(fecha)) {
+    if (!_fechaValida(fecha)) {
       setState(() => _error = 'Escribe una fecha válida AAAA-MM-DD.');
       return;
     }
@@ -102,10 +114,10 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     });
     try {
       await _asignarMenu(await widget.repositorio.crearMenu(fecha));
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo crear el menú.';
+        _error = mensajeDeError(fallo, 'No se pudo crear el menú.');
         _cargando = false;
       });
     }
@@ -120,10 +132,10 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     });
     try {
       await _asignarMenu(await widget.repositorio.publicarMenu(menu.id));
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo publicar el menú.';
+        _error = mensajeDeError(fallo, 'No se pudo publicar el menú.');
         _cargando = false;
       });
     }
@@ -134,17 +146,23 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     if (menu == null) return;
     final disponibles = _catalogo
         .where(
-          (Producto producto) => !menu.productos.any(
-            (Producto actual) => actual.id == producto.id,
-          ),
+          (Producto producto) =>
+              producto.activo &&
+              !menu.productos.any(
+                (Producto actual) => actual.id == producto.id,
+              ),
         )
         .toList();
     if (disponibles.isEmpty) {
-      setState(() => _error = 'Todos los productos ya están en el menú.');
+      setState(
+        () => _error = _catalogo.any((Producto producto) => producto.activo)
+            ? 'Todos los productos ya están en el menú.'
+            : 'No hay productos activos disponibles para agregar.',
+      );
       return;
     }
     Producto? seleccionado = disponibles.first;
-    final precio = TextEditingController();
+    String precioTexto = '';
     bool especial = false;
     bool disponible = true;
     final resultado = await showDialog<bool>(
@@ -178,7 +196,7 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
                         },
                       ),
                       TextField(
-                        controller: precio,
+                        onChanged: (String valor) => precioTexto = valor,
                         decoration: const InputDecoration(labelText: 'Precio'),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
@@ -214,7 +232,7 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
       ),
     );
     if (resultado != true || seleccionado == null) return;
-    final valor = double.tryParse(precio.text.trim());
+    final valor = double.tryParse(precioTexto.trim());
     if (valor == null || valor < 0) {
       setState(() => _error = 'Escribe un precio válido.');
       return;
@@ -232,10 +250,10 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
         'disponible': disponible,
       });
       await _asignarMenu(menu);
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo agregar el producto.';
+        _error = mensajeDeError(fallo, 'No se pudo agregar el producto.');
         _cargando = false;
       });
     }
@@ -244,7 +262,7 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
   Future<void> _editar(Producto producto) async {
     final menu = _menu;
     if (menu == null) return;
-    final precio = TextEditingController(text: producto.precio.toString());
+    String precioTexto = producto.precio.toString();
     bool especial = producto.especial;
     bool disponible = producto.disponible;
     final resultado = await showDialog<bool>(
@@ -258,8 +276,9 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      TextField(
-                        controller: precio,
+                      TextFormField(
+                        initialValue: precioTexto,
+                        onChanged: (String valor) => precioTexto = valor,
                         decoration: const InputDecoration(labelText: 'Precio'),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
@@ -295,7 +314,7 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
       ),
     );
     if (resultado != true) return;
-    final valor = double.tryParse(precio.text.trim());
+    final valor = double.tryParse(precioTexto.trim());
     if (valor == null || valor < 0) {
       setState(() => _error = 'Escribe un precio válido.');
       return;
@@ -315,10 +334,10 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
         },
       );
       await _asignarMenu(menu);
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo actualizar el producto.';
+        _error = mensajeDeError(fallo, 'No se pudo actualizar el producto.');
         _cargando = false;
       });
     }
@@ -329,12 +348,17 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     final menu = _menu;
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      appBar: AppBar(title: const Text('Menú del día')),
       body: RefreshIndicator(
         onRefresh: _cargar,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
+            const EncabezadoPantalla(
+              titulo: 'Menú del día',
+              subtitulo: 'Publica y ajusta el menú de hoy',
+              ilustracion: ModuloIlustracion.menuDia,
+              padding: EdgeInsets.only(bottom: 8),
+            ),
             TextField(
               controller: _fecha,
               decoration: const InputDecoration(

@@ -19,6 +19,26 @@ class ClienteApi {
       cuerpo: cuerpo,
     );
   }
+
+  /// Envía un archivo multipart (campo `archivo`) sin forzar
+  /// Content-Type JSON (spec 013: subida de imagen de producto).
+  static Future<RespuestaHttp> enviarArchivo({
+    required Uri uri,
+    Map<String, String> cabeceras = const <String, String>{},
+    required String campo,
+    required String nombreArchivo,
+    required List<int> bytes,
+    required String tipoContenido,
+  }) {
+    return peticionArchivoPlataforma(
+      uri: uri,
+      cabeceras: cabeceras,
+      campo: campo,
+      nombreArchivo: nombreArchivo,
+      bytes: bytes,
+      tipoContenido: tipoContenido,
+    );
+  }
 }
 
 Map<String, String> cabecerasParaCuerpo(

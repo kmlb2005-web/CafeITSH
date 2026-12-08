@@ -29,22 +29,51 @@ Si un documento contradice al código, informar la diferencia y esperar decisió
   `V5__ampliar_operacion_por_rol.sql`, búsqueda por nombre, menú del día, pago
   simulado, pedido de mostrador, resumen/archivo para ADMIN y roles corregidos.
   Ampliación 010 (29–30/11/2026): limpieza física controlada, eliminación ADMIN
-  con cuentas protegidas y texto `Terminado` en cocina. Verificado por el agente
-  y por el usuario con `mvnw.cmd test` (174 pruebas en verde) y `mvnw.cmd package`
-  (BUILD SUCCESS) contra MySQL real; **42 endpoints** documentados en
-  `docs/endpoints-api.md`.
+  con cuentas protegidas y texto `Terminado` en cocina. Sprint 7 (06/12/2026,
+  spec 013): migración `V6__agregar_imagen_productos.sql`, subida de imagen de
+  producto `POST /api/productos/{id}/imagen` (ADMIN, multipart, tipos
+  jpeg/png/webp/gif, ≤ 2 MB, nombre UUID, reemplazo) y servido público
+  `GET /api/imagenes/productos/{id}`, con el campo `imagen` en
+  `RespuestaProducto`. Verificado por el agente con `mvnw.cmd test`
+  (195 pruebas en verde) y `mvnw.cmd package` (BUILD SUCCESS) contra MySQL real;
+  **44 endpoints** documentados en `docs/endpoints-api.md`.
 - `frontend/`: proyecto Flutter en `sprint-6-frontend` con las **diez pantallas**
   del flujo del cliente, conectadas a autenticación, menú y pedidos, más
   operaciones reales por rol según las specs 009/010: ADMIN administra catálogos,
   usuarios CAJA/COCINA, menú del día, resumen, archivados y eliminación (excepto
   cuatro cuentas protegidas); CAJA paga, cancela, registra mostrador y marca
   entregas; COCINA ejecuta transiciones con el botón `Terminado`; CLIENTE usa
-  pago simulado y cancela su pedido `PENDIENTE`. Verificado por el agente con
-  `dart format .`, `flutter analyze` (sin issues), `flutter test` (44 pruebas),
-  `flutter build web` (OK), HTTP 200 en `:5173`, E2E 009 (56 chequeos) y E2E 010
-  (20 chequeos) sin fallos. MySQL quedó limpio (4 usuarios protegidos, resto 0).
-  Sin commit ni push.
-- `specs/`: `autenticacion-usuarios/` (Sprint 0), `menu/` (Sprint 1), `pedidos/` (Sprint 2), `caja/` (Sprint 3), `cocina/` (Sprint 4), `cierre/` (Sprint 5), `frontend/` (Sprint 6), `007-ui-redesign/`, `008-funcionalidad-por-rol/`, `009-operacion-por-rol/` y `010-limpieza-y-crud-eliminacion/`. `docs/`: `AGENTS.md`, `bitacora-desarrollo.md`, `sprints.md` (plan por sprints), `guia-colaborador.md` (estado del sistema y patrones del código), `DESIGN.md`, `endpoints-api.md`, PDFs de pantallas.
+  pago simulado y cancela su pedido `PENDIENTE`. Sprint 7 (spec 013): interfaces
+  responsivas por ancho dentro de la disposición de la spec 011 (sin desbordes en
+  360–430 / 600–900 / ≥1200 px), visualización de imágenes de producto con
+  fallback al ícono actual y carga desde administración (elegir, vista previa,
+  validación de tipo/tamaño y multipart por plataforma, web con `dart:html`).
+  Sprint 8 (spec 014): corrección integral de las 18 pantallas con auditoría en
+  `docs/auditoria-interfaz-sprint8.md` (funcionamiento real de botones,
+  búsquedas con debounce sin perder el foco, reintentos en errores, mensajes
+  reales del backend, cierre del diálogo de cobro, regreso a la bienvenida al
+  expirar la sesión, navegación sin bucles, repetir solo pedidos entregados,
+  diseño centralizado en `TemaCafeteria` y PWA con metadata corregida).
+  Verificado por el agente con `dart format .`, `flutter analyze` (sin issues),
+  `flutter test` (97 pruebas), `flutter build web` (OK), HTTP 200 en `:5173`,
+  E2E 009 (56 chequeos), E2E 010 (20 chequeos) y E2E de imágenes 013
+  (13 chequeos) sin fallos. Rediseño del módulo Caja (07/12/2026, spec 015):
+  encabezado azul propio, captura en tarjetas compactas sin etiquetas naranjas
+  y limpieza autorizada del residuo de datos de prueba en MySQL (4 cuentas
+  protegidas y menú comercial sembrado). Sprint 9 (07/12/2026, spec 016):
+  rediseño visual de Caja con dos paneles en escritorio (catálogo + pedido
+  actual), barra fija en anchos menores, cuadrícula de productos, Cobrar
+  agrupado y Corte con resumen; verificado con `flutter analyze` sin issues,
+  97 pruebas y `flutter build web` OK. Sprint 10 (07/12/2026, spec 017): panel
+  Caja con total real, búsqueda/orden y detalle en Cobrar, corte por fecha,
+  imagen en catálogo y banda azul de pestañas compartida; verificado con 11
+  pruebas propias y la suite del frontend en verde. Sprint 11 (07/12/2026, spec 018): un solo
+  proyecto con `MODO_APP` genera la app del cliente (APK Android con orientación
+  vertical fija y PWA) y el panel web interno (ADMIN/CAJA/COCINA), con rechazo
+  tras el login del rol que no corresponde a la plataforma y URL de API por
+  plataforma; verificado con `flutter analyze` sin issues, 122 pruebas, ambos
+  builds web y `flutter build apk --debug` OK. Sin commit ni push.
+- `specs/`: `autenticacion-usuarios/` (Sprint 0), `menu/` (Sprint 1), `pedidos/` (Sprint 2), `caja/` (Sprint 3), `cocina/` (Sprint 4), `cierre/` (Sprint 5), `frontend/` (Sprint 6), `007-ui-redesign/`, `008-funcionalidad-por-rol/`, `009-operacion-por-rol/`, `010-limpieza-y-crud-eliminacion/`, `011-disposicion-interfaz-por-rol/`, `012-agente-ia-admin/`, `013-rediseño-interfaces-responsivas/` (Sprint 7) y `014-correccion-mejora-integral-interfaces/` (Sprint 8), más `015-rediseno-modulo-caja/`, `016-rediseno-visual-caja/`, `017-mejora-panel-caja/` y `018-app-cliente-web-internos/`. `docs/`: `AGENTS.md`, `bitacora-desarrollo.md`, `sprints.md` (plan por sprints), `guia-colaborador.md` (estado del sistema y patrones del código), `auditoria-interfaz-sprint8.md` (matriz de la revisión integral), `DESIGN.md`, `endpoints-api.md`, PDFs de pantallas.
 - Sin CI ni codegen. Backend sin linter/formatter propios; frontend usa
   `analysis_options.yaml` (`flutter analyze`) y `dart format .`.
 - Avance y decisiones registrados en `docs/bitacora-desarrollo.md` (revisar antes de continuar).

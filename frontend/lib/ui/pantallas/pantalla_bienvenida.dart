@@ -1,18 +1,26 @@
 import 'package:flutter/material.dart';
 
+import '../../config/modo_aplicacion.dart';
+import '../../core/acceso/acceso_por_plataforma.dart';
+import '../../core/almacenamiento/sesion.dart';
 import '../../core/red/excepciones.dart';
 import '../../repositorios/repositorio_autenticacion.dart';
 import '../tema.dart';
+import '../widgets/encabezado_pantalla.dart';
 import '../widgets/iconos_cafeteria.dart';
 
 class PantallaBienvenida extends StatefulWidget {
   final RepositorioAutenticacion repositorio;
   final VoidCallback alAutenticar;
 
+  /// Modo de la compilación; se inyecta en pruebas (spec 018).
+  final ModoAplicacion? modo;
+
   const PantallaBienvenida({
     super.key,
     required this.repositorio,
     required this.alAutenticar,
+    this.modo,
   });
 
   @override
@@ -30,6 +38,12 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
   bool _verContrasena = false;
   String? _error;
   String? _aviso;
+
+  ModoAplicacion get _modo => widget.modo ?? ModoApp.actual;
+
+  /// El registro de cuentas solo aplica a la app del cliente (spec 018);
+  /// las cuentas del personal las crea ADMIN.
+  bool get _permiteRegistro => _modo == ModoAplicacion.cliente;
 
   @override
   void dispose() {
@@ -59,19 +73,29 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
           _aviso = 'Cuenta creada. Ahora inicia sesión.';
         });
       } else {
-        await widget.repositorio.iniciarSesion(
+        final usuario = await widget.repositorio.iniciarSesion(
           _correo.text.trim(),
           _contrasena.text,
         );
         if (!mounted) return;
+        if (!AccesoPorPlataforma.puedeEntrar(usuario.rol, _modo)) {
+          Sesion.cerrar();
+          setState(() => _error = AccesoPorPlataforma.mensajeRechazo(_modo));
+          return;
+        }
         widget.alAutenticar();
       }
     } on ExcepcionApi catch (fallo) {
       if (!mounted) return;
       setState(() => _error = fallo.mensaje);
-    } catch (_) {
+    } catch (fallo) {
       if (!mounted) return;
-      setState(() => _error = 'No se pudo conectar con el servidor.');
+      setState(
+        () => _error = mensajeDeError(
+          fallo,
+          'No se pudo conectar con el servidor.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _procesando = false);
     }
@@ -93,53 +117,57 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
         vertical: compacto ? 32 : 44,
       ),
       decoration: BoxDecoration(
-        color: TemaCafeteria.azulMarino,
+        color: TemaCafeteria.blanco,
         borderRadius: BorderRadius.circular(TemaCafeteria.radioTarjeta * 1.5),
+        border: Border.all(color: TemaCafeteria.borde),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: TemaCafeteria.naranja.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Icon(
-              Icons.coffee,
-              color: TemaCafeteria.naranja,
-              size: 30,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Cafetería ITSH',
+                      style: TextStyle(
+                        color: TemaCafeteria.azulMarino,
+                        fontSize: compacto ? 28 : 34,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Bienvenido a la cafetería ITSH',
+                      style: TextStyle(
+                        color: TemaCafeteria.textoSuave,
+                        fontSize: TemaCafeteria.textoBoton,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Tu pedido, más fácil y rápido.',
+                      style: TextStyle(
+                        color: TemaCafeteria.azulMarino,
+                        fontSize: compacto ? 16 : 18,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              IlustracionModulo(
+                modulo: ModuloIlustracion.bienvenida,
+                lado: compacto ? 72 : 108,
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          Text(
-            'Cafetería ITSH',
-            style: TextStyle(
-              color: TemaCafeteria.blanco,
-              fontSize: compacto ? 28 : 34,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Bienvenido a la cafetería ITSH',
-            style: TextStyle(
-              color: TemaCafeteria.acento,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Tu pedido, más fácil y rápido.',
-            style: TextStyle(
-              color: TemaCafeteria.blanco.withValues(alpha: 0.78),
-              fontSize: compacto ? 16 : 18,
-            ),
-          ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 28),
           Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -158,7 +186,7 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: TemaCafeteria.blanco.withValues(alpha: 0.08),
+        color: TemaCafeteria.acento,
         borderRadius: BorderRadius.circular(TemaCafeteria.radioControl),
       ),
       child: Row(
@@ -169,8 +197,8 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
           Text(
             texto,
             style: const TextStyle(
-              color: TemaCafeteria.blanco,
-              fontSize: 13,
+              color: TemaCafeteria.azulMarino,
+              fontSize: TemaCafeteria.textoAyuda,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -226,15 +254,17 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                       style: const TextStyle(color: TemaCafeteria.textoSuave),
                     ),
                     const SizedBox(height: 20),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: <Widget>[
-                        _modoBoton('Ingresar', !_registro, false),
-                        _modoBoton('Crear cuenta', _registro, true),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
+                    if (_permiteRegistro) ...<Widget>[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          _modoBoton('Ingresar', !_registro, false),
+                          _modoBoton('Crear cuenta', _registro, true),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                    ],
                     if (_aviso != null)
                       Container(
                         margin: const EdgeInsets.only(bottom: 12),
@@ -353,15 +383,17 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                             )
                           : Text(_registro ? 'Registrarse' : 'Entrar'),
                     ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: () => _cambiarModo(!_registro),
-                      child: Text(
-                        _registro
-                            ? '¿Ya tienes cuenta? Inicia sesión'
-                            : '¿Eres alumno o docente? Crea tu cuenta',
+                    if (_permiteRegistro) ...<Widget>[
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => _cambiarModo(!_registro),
+                        child: Text(
+                          _registro
+                              ? '¿Ya tienes cuenta? Inicia sesión'
+                              : '¿Eres alumno o docente? Crea tu cuenta',
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

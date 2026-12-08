@@ -1,6 +1,6 @@
 # Documentación de endpoints — API cafeITSH
 
-Contrato del backend (Spring Boot, puerto `8081`) para el equipo de frontend. Cubre los **42 endpoints** declarados en controladores tras la ampliación 012 (04/12/2026): 41 en `controller/` más `GET /api/prueba`. Fuente de verdad: el código y las specs; `specs/010-limpieza-y-crud-eliminacion/spec.md` prevalece en borrado físico controlado, eliminación ADMIN y texto `Terminado`, y `specs/009-operacion-por-rol/spec.md` prevalece donde contradiga a specs anteriores. Decisión vigente: **ADMIN solo administra**, con eliminación física de catálogos y cuentas no protegidas; no cobra, no cancela y no ejecuta transiciones ni entregas.
+Contrato del backend (Spring Boot, puerto `8081`) para el equipo de frontend. Cubre los **44 endpoints** declarados en controladores tras la ampliación 013 (06/12/2026): 43 en `controller/` más `GET /api/prueba`. Fuente de verdad: el código y las specs; `specs/010-limpieza-y-crud-eliminacion/spec.md` prevalece en borrado físico controlado, eliminación ADMIN y texto `Terminado`, y `specs/009-operacion-por-rol/spec.md` prevalece donde contradiga a specs anteriores. Decisión vigente: **ADMIN solo administra**, con eliminación física de catálogos y cuentas no protegidas; no cobra, no cancela y no ejecuta transiciones ni entregas.
 
 ## 1. Convenciones
 
@@ -29,6 +29,8 @@ Contrato del backend (Spring Boot, puerto `8081`) para el equipo de frontend. Cu
 | 401 | Sin token, token inválido o credenciales incorrectas |
 | 403 | Rol insuficiente, pedido ajeno o intento de consultar archivados sin ser ADMIN |
 | 404 | Recurso inexistente (incluye pedidos archivados para roles operativos) |
+| 405 | Método HTTP no soportado para la ruta (p. ej. `GET /api/auth/login`) |
+| 406 | Formato de respuesta no soportado (`Accept` distinto de JSON) |
 | 409 | Conflicto de estado o duplicado |
 | 415 | `Content-Type` distinto de `application/json` |
 | 500 | Error interno (sin detalles) |
@@ -44,7 +46,7 @@ Contrato del backend (Spring Boot, puerto `8081`) para el equipo de frontend. Cu
 | Grupo | Público | CLIENTE | CAJA | COCINA | ADMIN |
 |---|:-:|:-:|:-:|:-:|:-:|
 | `POST /api/auth/registro`, `POST /api/auth/login`, `GET /api/prueba` | ✔ | | | | |
-| `GET /api/menu/categorias`, `GET /api/menu/productos`, `GET /api/menu/dia` | ✔ | | | | |
+| `GET /api/menu/categorias`, `GET /api/menu/productos`, `GET /api/menu/dia`, `GET /api/imagenes/productos/{id}` | ✔ | | | | |
 | `GET /api/auth/me` | | ✔ | ✔ | ✔ | ✔ |
 | `POST /api/pedidos`, `POST /api/pedidos/{id}/pago-simulado` | | ✔ dueño | | | |
 | `GET /api/pedidos`, `GET /api/pedidos/{id}` | | propios | todos | todos | todos; `?archivado=true` solo ADMIN |
@@ -52,7 +54,7 @@ Contrato del backend (Spring Boot, puerto `8081`) para el equipo de frontend. Cu
 | `POST /api/pedidos/{id}/cancelar` | | propio `PENDIENTE` | `PENDIENTE`/`PAGADO` | | |
 | `GET /api/cocina/pedidos`, `POST .../en-preparacion`, `POST .../listo` | | | | ✔ | |
 | `POST /api/pedidos/{id}/entregado` | | | ✔ | ✔ | |
-| `/api/administracion/**`, `GET /api/menu/dia/{id}/productos`, `/api/usuarios`, `/api/categorias`, `/api/productos` | | | | | ✔ |
+| `/api/administracion/**`, `GET /api/menu/dia/{id}/productos`, `/api/usuarios`, `/api/categorias`, `/api/productos`, `POST /api/productos/{id}/imagen` | | | | | ✔ |
 | `DELETE /api/categorias/{id}`, `DELETE /api/productos/{id}`, `DELETE /api/usuarios/{id}` | | | | | ✔ |
 
 > ADMIN no aparece en cobro, cancelación, transiciones ni entregas. `GET /api/caja/**` exige `CAJA` y las rutas de administración, catálogos y usuarios —incluidos los `DELETE` de la spec 010— exigen `ADMIN` en `ConfiguracionSeguridad`.
@@ -60,10 +62,10 @@ Contrato del backend (Spring Boot, puerto `8081`) para el equipo de frontend. Cu
 ## 3. Autenticación
 
 ### `POST /api/auth/registro` — público
-Crea un usuario con rol `CLIENTE`. Entrada: `{ "nombre": "2–100 car.", "correo": "email, máx. 255", "contrasena": "mín. 8 car." }`. Salida **201**: `RespuestaUsuario`. Errores: 400, 409 correo duplicado.
+Crea un usuario con rol `CLIENTE`. Entrada: `{ "nombre": "2–100 car.", "correo": "email, máx. 255", "contrasena": "mín. 8 car." }`. Salida **201**: `RespuestaUsuario`. Errores: 400, 409 correo duplicado, **405** si no es `POST`.
 
 ### `POST /api/auth/login` — público
-Entrada: `{ "correo", "contrasena" }`. Salida **200**: `{ "token", "tipo": "Bearer", "usuario": RespuestaUsuario }`. Errores: 400, 401 (también para cuenta desactivada).
+Entrada: `{ "correo", "contrasena" }`. Salida **200**: `{ "token", "tipo": "Bearer", "usuario": RespuestaUsuario }`. Errores: 400, 401 (también para cuenta desactivada), **405** si no es `POST`.
 
 ### `GET /api/auth/me` — autenticado
 Salida **200**: `RespuestaUsuario` del token.
@@ -79,7 +81,7 @@ Texto de verificación del backend. No usar en la app.
 ### `GET /api/menu/productos?categoria={id}&nombre={texto}` — público
 Ambos parámetros son opcionales y combinables. `nombre` busca por subcadena sin distinguir mayúsculas; `categoria` filtra por id. Salida **200**: `[ RespuestaProducto ]` con precio vigente (precio del menú publicado si aplica), `activo`, `especial` y `disponible` del día. Errores: 400 si `categoria` no es numérica; 404 si la categoría no existe o está inactiva. Sin coincidencias responde `200` con lista vacía.
 
-`RespuestaProducto = { "id", "nombre", "descripcion", "precio", "activo", "especial", "disponible", "categoria": { "id", "nombre" } }`.
+`RespuestaProducto = { "id", "nombre", "descripcion", "precio", "activo", "especial", "disponible", "imagen", "categoria": { "id", "nombre" } }`. `imagen` es el nombre del archivo subido o `null` si el producto no tiene imagen (la URL de servido se construye como `GET /api/imagenes/productos/{id}`).
 
 ### `GET /api/menu/dia?fecha=yyyy-MM-dd` — público
 `fecha` opcional; por defecto hoy en `America/Mexico_City`. Salida **200**: `{ "id", "fecha", "publicado": true, "productos": [ RespuestaProducto ] }` con solo productos disponibles del día. Si el menú publicado existe pero no tiene productos, `productos: []`; si no hay menú publicado para esa fecha, **404** `Menú del día no encontrado` y el cliente debe usar el catálogo general.
@@ -116,9 +118,15 @@ El precio del menú no modifica el precio global del producto. Los pedidos captu
 | `POST /api/productos` | `{ "nombre", "descripcion"?, "precio", "activo"?, "especial"?, "disponible"?, "categoriaId" }` | **201** `RespuestaProducto` | 400; `categoriaId` inexistente/inactiva en `campos` |
 | `PUT /api/productos/{id}` | igual, con `activo`, `especial` y `disponible` | **200** `RespuestaProducto` | 400; `categoriaId` inexistente/inactiva en `campos`; 404 |
 | `PUT /api/productos/{id}/desactivar` | — | **200** `RespuestaProducto` (borrado lógico) | 404 |
-| `DELETE /api/productos/{id}` | — | **204** sin cuerpo (borrado físico) | 403, 404, 409 si está en pedidos o en el menú del día |
+| `POST /api/productos/{id}/imagen` | `multipart/form-data`, campo `archivo` (`image/jpeg`, `image/png`, `image/webp`, `image/gif`; máx. **2 MB**) | **200** `RespuestaProducto` con `imagen`; reemplaza y borra el archivo anterior | 400 tipo/tamaño (mensaje en español), 403 rol distinto de ADMIN, 404 producto |
+| `DELETE /api/productos/{id}` | — | **204** sin cuerpo (borrado físico; si tenía imagen, se borra también el archivo) | 403, 404, 409 si está en pedidos o en el menú del día |
 
 `activo` controla existencia operativa; `disponible`, venta temporal; `especial` es la etiqueta del catálogo/día.
+
+### Imágenes de producto
+
+- **Subida (solo ADMIN):** `POST /api/productos/{id}/imagen` es el único endpoint que acepta `multipart/form-data` (el resto de la API exige JSON). El nombre almacenado se genera con `UUID` (el nombre original no se usa en la ruta). Los DTO de alta/edición **no** incluyen `imagen`: la imagen se sube en un paso aparte, después de crear o editar el producto.
+- **Servido (público):** `GET /api/imagenes/productos/{id}` devuelve los bytes con su `Content-Type`. **200** con la imagen; **404** si el producto no existe o no tiene imagen. No requiere token para que el menú público la muestre. El directorio de almacenamiento es `cafeitsh.imagenes.directorio` (por defecto `imagenes/`, ignorado por Git).
 
 ### Usuarios (`/api/usuarios`)
 
