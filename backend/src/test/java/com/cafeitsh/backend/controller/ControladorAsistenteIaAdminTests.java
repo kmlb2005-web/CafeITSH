@@ -21,8 +21,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import com.cafeitsh.backend.service.ClienteOpenRouter;
+import com.cafeitsh.backend.service.ServicioAsistenteIaAdmin;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
@@ -75,6 +77,23 @@ class ControladorAsistenteIaAdminTests {
                 .andReturn();
         JsonNode json = om.readTree(chat.getResponse().getContentAsString());
         assertThat(json.path("respuesta").asText()).isEqualTo("Respuesta de prueba");
+    }
+
+    @Test
+    void chatFueraDeTemaRespondeMensajeFijoSinLlamarAlModelo() throws Exception {
+        String tokenAdmin = crearUsuarioYToken("Admin Tema", "admin-tema@cafeitsh.mx", Rol.ADMIN);
+
+        MvcResult chat = mockMvc.perform(post("/api/administracion/ia/chat")
+                        .header("Authorization", "Bearer " + tokenAdmin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mensaje\":\"¿Quién descubrió América?\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode json = om.readTree(chat.getResponse().getContentAsString());
+        assertThat(json.path("respuesta").asText())
+                .isEqualTo(ServicioAsistenteIaAdmin.MENSAJE_FUERA_DE_TEMA);
+        verifyNoInteractions(clienteOpenRouter);
     }
 
     private String crearUsuarioYToken(String nombre, String correo, Rol rol) throws Exception {

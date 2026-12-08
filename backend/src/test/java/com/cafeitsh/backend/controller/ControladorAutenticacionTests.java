@@ -12,9 +12,12 @@ import com.cafeitsh.backend.entity.Usuario;
 import com.cafeitsh.backend.repository.UsuarioRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -33,6 +36,7 @@ import org.springframework.test.web.servlet.MvcResult;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ControladorAutenticacionTests {
 
@@ -274,5 +278,18 @@ class ControladorAutenticacionTests {
         admin.setRol(Rol.ADMIN);
         admin.setActivo(true);
         repositorio.save(admin);
+    }
+
+    /**
+     * Borra las cuentas creadas por la clase. Estas pruebas comparten datos
+     * entre métodos (por {@code @Order}), así que no pueden usar una
+     * transacción con rollback por prueba; se limpian al terminar la clase.
+     */
+    @AfterAll
+    void limpiarCuentasDePrueba() {
+        for (String correo : List.of(CORREO_CLIENTE, CORREO_DUPLICADO, CORREO_ADMIN,
+                "caja.test" + SUFIJO + "@correo.mx")) {
+            repositorio.findByCorreo(correo).ifPresent(repositorio::delete);
+        }
     }
 }

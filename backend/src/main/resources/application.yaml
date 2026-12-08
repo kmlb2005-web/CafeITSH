@@ -48,11 +48,12 @@ cafeitsh:
   # Relativo al directorio de trabajo; ignorado por Git.
   imagenes:
     directorio: imagenes
-# Asistente IA (OpenRouter) - ver specs/012-agente-ia-admin/spec.md
+# Asistente IA (OpenRouter) - ver specs/012-agente-ia-admin/spec.md y specs/019-restriccion-temas-asistente-ia/spec.md
 openrouter:
   api-key: ${OPENROUTER_API_KEY:}
   base-url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
-  modelo: ${OPENROUTER_MODELO:nvidia/nemotron-3.5-lightning:free}
+  # Modelo instructivo generalista (no de razonamiento) para respuestas breves en español.
+  modelo: ${OPENROUTER_MODELO:google/gemma-4-26b-a4b-it:free}
   timeout-segundos: ${OPENROUTER_TIMEOUT_SEGUNDOS:30}
   max-tokens: ${OPENROUTER_MAX_TOKENS:1500}
   max-historial: ${OPENROUTER_MAX_HISTORIAL:10}

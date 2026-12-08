@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.cafeitsh.backend.dto.MensajeChatIa;
@@ -21,6 +22,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.ObjectMapper;
@@ -39,7 +41,7 @@ class ServicioAsistenteIaAdminTests {
 
     @BeforeEach
     void preparar() {
-        servicio = new ServicioAsistenteIaAdmin(analiticaIa, clienteOpenRouter, usuarios, new ObjectMapper(), 10, 1200);
+        servicio = new ServicioAsistenteIaAdmin(analiticaIa, clienteOpenRouter, usuarios, new ObjectMapper(), new FiltroTemaAsistenteIa(), 10, 1200);
     }
 
     @Test
@@ -72,5 +74,48 @@ class ServicioAsistenteIaAdminTests {
         assertThat(respuesta.respuesta()).isEqualTo("Respuesta IA");
         assertThat(respuesta.resumenContexto().pedidosConsideradosVenta()).isEqualTo(5);
         verify(clienteOpenRouter).generarRespuesta(any(), anyList());
+    }
+
+    @Test
+    void chatFueraDeTemaDevuelveMensajeFijoSinLlamarAlModelo() {
+        adminConectado();
+
+        RespuestaChatIa respuesta = servicio.conversar(
+                "admin@cafeitsh.mx",
+                new SolicitudChatIa("¿Quién descubrió América?", List.of()));
+
+        assertThat(respuesta.respuesta()).isEqualTo(ServicioAsistenteIaAdmin.MENSAJE_FUERA_DE_TEMA);
+        assertThat(respuesta.resumenContexto()).isNull();
+        assertThat(respuesta.generadoEn()).isNotBlank();
+        verifyNoInteractions(clienteOpenRouter, analiticaIa);
+    }
+
+    @Test
+    void chatDelNegocioRefuerzaElAlcanceEnElPrompt() {
+        adminConectado();
+        when(analiticaIa.obtenerResumen(any(), any())).thenReturn(resumenDePrueba());
+        when(clienteOpenRouter.generarRespuesta(any(), anyList())).thenReturn("Respuesta IA");
+
+        servicio.conversar("admin@cafeitsh.mx", new SolicitudChatIa("¿Cómo van las ventas?", List.of()));
+
+        ArgumentCaptor<String> sistema = ArgumentCaptor.forClass(String.class);
+        verify(clienteOpenRouter).generarRespuesta(sistema.capture(), anyList());
+        assertThat(sistema.getValue())
+                .contains("contexto de la aplicación")
+                .contains(ServicioAsistenteIaAdmin.MENSAJE_FUERA_DE_TEMA);
+    }
+
+    private void adminConectado() {
+        Usuario admin = new Usuario();
+        admin.setRol(Rol.ADMIN);
+        when(usuarios.findByCorreo("admin@cafeitsh.mx")).thenReturn(Optional.of(admin));
+    }
+
+    private RespuestaResumenIa resumenDePrueba() {
+        return new RespuestaResumenIa(
+                "2026-11-01", "2026-11-30", "America/Mexico_City",
+                5, new BigDecimal("100.00"), new BigDecimal("20.00"),
+                1, new BigDecimal("15.00"), 2, List.of(), List.of(),
+                "nota");
     }
 }

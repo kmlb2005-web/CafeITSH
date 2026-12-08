@@ -35,8 +35,9 @@ Si un documento contradice al código, informar la diferencia y esperar decisió
   jpeg/png/webp/gif, ≤ 2 MB, nombre UUID, reemplazo) y servido público
   `GET /api/imagenes/productos/{id}`, con el campo `imagen` en
   `RespuestaProducto`. Verificado por el agente con `mvnw.cmd test`
-  (195 pruebas en verde) y `mvnw.cmd package` (BUILD SUCCESS) contra MySQL real;
-  **44 endpoints** documentados en `docs/endpoints-api.md`.
+  (215 pruebas en verde) y `mvnw.cmd package` (BUILD SUCCESS) contra MySQL real;
+  **44 endpoints** documentados en `docs/endpoints-api.md`. Las suites de
+  integración usan rollback transaccional y no dejan residuo en MySQL.
 - `frontend/`: proyecto Flutter en `sprint-6-frontend` con las **diez pantallas**
   del flujo del cliente, conectadas a autenticación, menú y pedidos, más
   operaciones reales por rol según las specs 009/010: ADMIN administra catálogos,
@@ -73,7 +74,7 @@ Si un documento contradice al código, informar la diferencia y esperar decisió
   tras el login del rol que no corresponde a la plataforma y URL de API por
   plataforma; verificado con `flutter analyze` sin issues, 122 pruebas, ambos
   builds web y `flutter build apk --debug` OK. Sin commit ni push.
-- `specs/`: `autenticacion-usuarios/` (Sprint 0), `menu/` (Sprint 1), `pedidos/` (Sprint 2), `caja/` (Sprint 3), `cocina/` (Sprint 4), `cierre/` (Sprint 5), `frontend/` (Sprint 6), `007-ui-redesign/`, `008-funcionalidad-por-rol/`, `009-operacion-por-rol/`, `010-limpieza-y-crud-eliminacion/`, `011-disposicion-interfaz-por-rol/`, `012-agente-ia-admin/`, `013-rediseño-interfaces-responsivas/` (Sprint 7) y `014-correccion-mejora-integral-interfaces/` (Sprint 8), más `015-rediseno-modulo-caja/`, `016-rediseno-visual-caja/`, `017-mejora-panel-caja/` y `018-app-cliente-web-internos/`. `docs/`: `AGENTS.md`, `bitacora-desarrollo.md`, `sprints.md` (plan por sprints), `guia-colaborador.md` (estado del sistema y patrones del código), `auditoria-interfaz-sprint8.md` (matriz de la revisión integral), `DESIGN.md`, `endpoints-api.md`, PDFs de pantallas.
+- `specs/`: `autenticacion-usuarios/` (Sprint 0), `menu/` (Sprint 1), `pedidos/` (Sprint 2), `caja/` (Sprint 3), `cocina/` (Sprint 4), `cierre/` (Sprint 5), `frontend/` (Sprint 6), `007-ui-redesign/`, `008-funcionalidad-por-rol/`, `009-operacion-por-rol/`, `010-limpieza-y-crud-eliminacion/`, `011-disposicion-interfaz-por-rol/`, `012-agente-ia-admin/`, `013-rediseño-interfaces-responsivas/` (Sprint 7) y `014-correccion-mejora-integral-interfaces/` (Sprint 8), más `015-rediseno-modulo-caja/`, `016-rediseno-visual-caja/`, `017-mejora-panel-caja/` y `018-app-cliente-web-internos/`, más `019-restriccion-temas-asistente-ia/`. `docs/`: `AGENTS.md`, `bitacora-desarrollo.md`, `sprints.md` (plan por sprints), `guia-colaborador.md` (estado del sistema y patrones del código), `auditoria-interfaz-sprint8.md` (matriz de la revisión integral), `DESIGN.md`, `endpoints-api.md`, PDFs de pantallas.
 - Sin CI ni codegen. Backend sin linter/formatter propios; frontend usa
   `analysis_options.yaml` (`flutter analyze`) y `dart format .`.
 - Avance y decisiones registrados en `docs/bitacora-desarrollo.md` (revisar antes de continuar).

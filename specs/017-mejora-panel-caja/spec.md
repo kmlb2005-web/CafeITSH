@@ -1,6 +1,6 @@
 # Especificación 017 — Mejora integral del panel Caja
 
-- **Estado:** aprobada por el usuario el 07/12/2026 (respuesta «hazlo» al plan recomendado en el chat). **Implementada y verificada; pendiente de autorización para el cierre del sprint.**
+- **Estado:** aprobada por el usuario el 07/12/2026 (respuesta «hazlo» al plan recomendado en el chat). **Cerrada el 07/12/2026** con la autorización de cierre del usuario; verificada con `flutter analyze` sin issues, la suite del frontend en verde (122 pruebas a la fecha, incluidas las 11 de `caja_sprint10_test.dart` y la de `PestanasAzules`) y `flutter build web` OK.
 - **Sprint:** Sprint 10 — *Mejora integral del panel Caja* (registrado en `docs/sprints.md`).
 - **Prevalencia:** no altera reglas de negocio. Refina la presentación de `specs/015-rediseno-modulo-caja/spec.md` y `specs/016-rediseno-visual-caja/spec.md`; siguen vigentes `specs/009-operacion-por-rol/spec.md`, `specs/010-limpieza-y-crud-eliminacion/spec.md`, `specs/011-disposicion-interfaz-por-rol/spec.md` y `specs/014-correccion-mejora-integral-interfaces/spec.md`.
 - **Fuentes relacionadas:** `AGENTS.md`, `docs/AGENTS.md`, `docs/DESIGN.md`, `docs/sprints.md`, `docs/bitacora-desarrollo.md`, `docs/endpoints-api.md`, `specs/caja/spec.md`.

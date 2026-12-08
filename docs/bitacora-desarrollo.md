@@ -893,4 +893,46 @@ eliminación ADMIN y ese texto.
   - Backend: sin cambios de código, no se ejecutó.
 - **Pendientes:** probar el APK en emulador o dispositivo físico contra el backend; aceptar las licencias de Android faltantes (`flutter doctor --android-licenses`); firma de producción, iconos y publicación en Play Store; despliegue real de los dos builds web; revisión visual humana; commit/push no autorizados.
 
+## Restricción de temas del asistente IA (08/12/2026, spec 019) - implementado y verificado (sin commit)
+
+- **Objetivo:** que el asistente IA de ADMIN solo responda preguntas con contexto de la app y diga explícitamente cuándo la pregunta es de otro tema.
+- **Spec asociada:** `specs/019-restriccion-temas-asistente-ia/spec.md` (aprobada por el usuario el 08/12/2026).
+- **Decisiones del usuario:** filtro determinista + prompt reforzado; mensaje fijo como burbuja normal del asistente (HTTP 200, no error); spec nueva 019.
+- **Backend:**
+  - Nuevo `service/FiltroTemaAsistenteIa`: normaliza (minúsculas, sin acentos ni signos), acepta raíces y palabras del dominio (ventas, pedidos, productos, cancelaciones, horarios, caja, cocina, usuarios, etc.), saludos y frases de ayuda; permite seguimientos de hasta 6 palabras si el historial reciente del usuario trata del negocio; rechaza tareas ajenas evidentes (poema, chiste, cuento, traducción, programa/código, algoritmo, etc.) aunque mencionen el negocio.
+  - `ServicioAsistenteIaAdmin`: si el filtro rechaza, devuelve `MENSAJE_FUERA_DE_TEMA` («Solo puedo responder preguntas con contexto de la app: …») con `resumenContexto` nulo y **sin** llamar a OpenRouter ni calcular el resumen; el prompt de sistema declara el alcance y ordena usar ese mismo mensaje para temas ajenos.
+  - Sin endpoints, DTO, migraciones ni dependencias nuevas.
+- **Frontend:** sin cambios; el widget ya muestra la respuesta como burbuja del asistente.
+- **Archivos creados:** `specs/019-restriccion-temas-asistente-ia/spec.md`, `backend/src/main/java/com/cafeitsh/backend/service/FiltroTemaAsistenteIa.java` y `backend/src/test/java/com/cafeitsh/backend/service/FiltroTemaAsistenteIaTests.java`.
+- **Archivos modificados:** `backend/src/main/java/com/cafeitsh/backend/service/ServicioAsistenteIaAdmin.java`, `backend/src/test/java/com/cafeitsh/backend/service/ServicioAsistenteIaAdminTests.java`, `backend/src/test/java/com/cafeitsh/backend/controller/ControladorAsistenteIaAdminTests.java`, `docs/endpoints-api.md` y esta bitácora.
+- **Pruebas ejecutadas:**
+  - Afectadas: `mvnw.cmd test -Dtest=FiltroTemaAsistenteIaTests,ServicioAsistenteIaAdminTests,ControladorAsistenteIaAdminTests` → **24 pruebas, 0 fallos, 0 errores** (17 del filtro, 4 del servicio y 3 del controlador).
+  - Backend completo, desde `backend/` con MySQL real, `DB_PASSWORD` y `JWT_SECRET`: `mvnw.cmd test` → **215 pruebas, 0 fallos, 0 errores** (195 previas + 20 nuevas); `mvnw.cmd package` → **BUILD SUCCESS**.
+- **Pendientes:** revisión visual humana; commit/push no autorizados.
+- **Ajuste posterior (08/12/2026):** tras el error «El asistente IA agotó el límite de tokens antes de responder» con el modelo de razonamiento `nvidia/nemotron-3.5-lightning:free`, el modelo por defecto pasa a `google/gemma-4-26b-a4b-it:free` (instructivo generalista, MoE rápido, 262k de contexto) tras recibir 429 repetidos con `google/gemma-4-31b-it:free`; se cambió en `application.yaml` y en el respaldo de `ClienteOpenRouter`, y sigue siendo configurable con `OPENROUTER_MODELO`. La cuota diaria de modelos gratuitos de la cuenta estaba casi intacta (`used 2 / limit 50`), así que el 429 era transitorio del proveedor. Verificación: `mvnw.cmd test` → **215 pruebas, 0 fallos**; `mvnw.cmd package` → **BUILD SUCCESS**.
+- **Manejo del 429 (08/12/2026):** `ClienteOpenRouter` reintenta una vez con espera (respeta `Retry-After`, con tope de 30 s y 5 s por defecto) y registra en el log el código, `Retry-After`, `X-RateLimit-Limit/Remaining/Reset` y el cuerpo recortado del error; el mensaje al usuario distingue límite de la cuenta (cuando vienen cabeceras `X-RateLimit-*`) de saturación del proveedor. Verificación: `mvnw.cmd test` → **215 pruebas, 0 fallos**; `mvnw.cmd package` → **BUILD SUCCESS**.
+
+## Limpieza automática del residuo de pruebas (08/12/2026) — implementado y verificado (sin commit)
+
+- **Objetivo:** eliminar el residuo que cada corrida de `mvnw.cmd test` acumulaba en MySQL y hacer que las suites de integración limpien sus propios datos.
+- **Diagnóstico:** los registros vistos en administración con sufijos numéricos (`Tipo inválido272851982316099`, `Cat cocina Pan cocina 272848184158000 272850953197400`, etc.) eran datos de prueba creados con `System.nanoTime()` por las suites de integración contra MySQL real; la interfaz solo mostraba el `nombre` guardado. Estado previo medido: **508 usuarios** (4 protegidos), ~250 categorías de prueba, **287 productos**, **160 pedidos**, 160 ítems, 80 pagos y 8 menús del día.
+- **Cambios en las pruebas backend (para que no se repita):**
+  - `@Transactional` de Spring en `ControladorMenuTests`, `ControladorCajaTests`, `ControladorCocinaTests`, `ControladorOperacionPorRolTests`, `ControladorPedidoTests` y `ControladorImagenTests`: cada prueba hace rollback al terminar y no persiste nada.
+  - `ControladorAutenticacionTests` comparte datos entre métodos (por `@Order`), así que no puede usar rollback por prueba: se marcó `@TestInstance(PER_CLASS)` y se agregó un `@AfterAll` que borra las cuentas creadas por la clase.
+- **Limpieza de la BD (procedimiento de la spec 010, autorizado por la 015):** respaldo previo fuera del repositorio en `C:\Users\tsssb\AppData\Local\Temp\opencode\cafeitsh_db_antes_limpieza_20261208.sql` (182 KB). Borrado en una transacción de pagos, ítems, pedidos, menús del día y sus relaciones, productos, categorías y usuarios no protegidos; `flyway_schema_history` intacto (6 migraciones), sin `DROP` ni `TRUNCATE` y sin borrar volúmenes de Docker. El menú comercial existente se conservó (5 categorías y 15 productos, con el mismo id, precio, descripción y estado).
+- **Verificación final:** 4 cuentas protegidas (`admin@cafeitsh.mx`, `caja@cafeitsh.mx`, `cocina@cafeitsh.mx`, `cliente@cafeitsh.mx`), 5 categorías, 15 productos y 0 en pedidos, ítems, pagos y menús del día; los mismos conteos se comprobaron después de correr las pruebas.
+- **Archivos modificados:** `backend/src/test/java/com/cafeitsh/backend/controller/ControladorAutenticacionTests.java`, `ControladorCajaTests.java`, `ControladorCocinaTests.java`, `ControladorImagenTests.java`, `ControladorMenuTests.java`, `ControladorOperacionPorRolTests.java`, `ControladorPedidoTests.java`, `docs/guia-colaborador.md`, `AGENTS.md` y esta bitácora.
+- **Pruebas ejecutadas:** desde `backend/` con MySQL real, `DB_PASSWORD` y `JWT_SECRET`: `mvnw.cmd test` → **215 pruebas, 0 fallos, 0 errores**; `mvnw.cmd package` → **BUILD SUCCESS** (215 pruebas). Sin cambios en frontend, no se ejecutaron sus pruebas.
+- **Pendientes:** revisión humana; commit/push no autorizados.
+
+## Siembra de datos demo limpios para el panel de ADMIN (08/12/2026) — verificado (sin commit)
+
+- **Objetivo:** que el panel de administración (tarjetas y asistente IA) muestre datos reales de ejemplo en lugar de ceros, sin repetir el problema del residuo de pruebas: sin sufijos `System.nanoTime()`, solo nombres comerciales y las cuentas protegidas.
+- **Datos sembrados en MySQL** (script manual, una transacción): 15 pedidos de los últimos 14 días con sus ítems del menú comercial y totales calculados a partir de los ítems (9 `ENTREGADO` con 3 archivados, 1 `LISTO`, 1 `EN_PREPARACION`, 1 `PAGADO`, 1 `PENDIENTE` y 2 `CANCELADO`), 13 pagos coherentes con su estado (`SIMULADO`, `EFECTIVO` y `TRANSFERENCIA`), y un menú del día (08/12/2026) con 3 productos como borrador.
+- **Resultado visible en el panel:** Ventas realizadas **12**, Total ventas **$953.00**, Ticket promedio **$79.42**, Cancelados **2 ($150.00)**, Pendientes **1**, Pedidos archivados **3** y Menú del día **1** (la tarjeta cuenta registros de menú). Top de productos y horas pico también quedan con datos.
+- **Decisión sobre el menú del día:** se deja como borrador (`publicado = 0`). Publicado, el backend restringe cada pedido a los productos del menú de la fecha y las suites de integración crean sus propios productos, lo que las haría fallar (se comprobó: 24 fallos con el menú publicado; 6 por un enum inválido en el sembrado, corregido; 0 tras dejarlo como borrador). Se puede publicar desde la interfaz cuando se quiera usar ese día.
+- **Sin tocar:** las 4 cuentas protegidas, las 5 categorías y 15 productos del menú comercial, y `flyway_schema_history`.
+- **Verificación:** `mvnw.cmd test` → **215 pruebas, 0 fallos**; `mvnw.cmd package` → **BUILD SUCCESS**; estado final de la BD: 4 usuarios, 5 categorías, 15 productos, 15 pedidos, 13 pagos, 1 menú y 3 archivados.
+- **Pendientes:** revisión visual del panel; commit/push no autorizados.
+
 

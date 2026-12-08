@@ -24,6 +24,11 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class ServicioAsistenteIaAdmin {
 
+    /** Respuesta fija cuando la pregunta no tiene contexto de la app (spec 019). */
+    public static final String MENSAJE_FUERA_DE_TEMA =
+            "Solo puedo responder preguntas con contexto de la app: ventas, pedidos, productos, "
+                    + "cancelaciones, horarios y demás información del negocio de la Cafetería ITSH.";
+
     private static final ZoneId ZONA_MEXICO = ZoneId.of("America/Mexico_City");
     private static final DateTimeFormatter FORMATO_FECHA_HORA = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
@@ -31,6 +36,7 @@ public class ServicioAsistenteIaAdmin {
     private final ClienteOpenRouter clienteOpenRouter;
     private final UsuarioRepository usuarios;
     private final ObjectMapper objectMapper;
+    private final FiltroTemaAsistenteIa filtroTema;
     private final int maxHistorial;
     private final int maxCaracteresMensaje;
 
@@ -39,12 +45,14 @@ public class ServicioAsistenteIaAdmin {
             ClienteOpenRouter clienteOpenRouter,
             UsuarioRepository usuarios,
             ObjectMapper objectMapper,
+            FiltroTemaAsistenteIa filtroTema,
             @Value("${openrouter.max-historial:10}") int maxHistorial,
             @Value("${openrouter.max-caracteres-mensaje:1200}") int maxCaracteresMensaje) {
         this.analiticaIa = analiticaIa;
         this.clienteOpenRouter = clienteOpenRouter;
         this.usuarios = usuarios;
         this.objectMapper = objectMapper;
+        this.filtroTema = filtroTema;
         this.maxHistorial = Math.max(0, maxHistorial);
         this.maxCaracteresMensaje = Math.max(200, maxCaracteresMensaje);
     }
@@ -65,6 +73,12 @@ public class ServicioAsistenteIaAdmin {
         if (mensaje.length() > maxCaracteresMensaje) {
             throw new ExcepcionNegocio(
                     "El mensaje no debe exceder " + maxCaracteresMensaje + " caracteres.", 400);
+        }
+        if (!filtroTema.esDelNegocio(mensaje, solicitud.historial())) {
+            return new RespuestaChatIa(
+                    MENSAJE_FUERA_DE_TEMA,
+                    null,
+                    LocalDateTime.now(ZONA_MEXICO).format(FORMATO_FECHA_HORA));
         }
 
         RespuestaResumenIa resumen = analiticaIa.obtenerResumen(null, null);
@@ -116,6 +130,12 @@ public class ServicioAsistenteIaAdmin {
             contexto = "{}";
         }
         return "Eres el asistente de negocio de Cafetería ITSH para el rol ADMIN. "
+                + "Tu alcance está limitado al contexto de la aplicación: ventas, pedidos, productos, "
+                + "cancelaciones, horarios, usuarios y operación de la cafetería. "
+                + "Solo respondes preguntas sobre ese contexto; si la pregunta es de otro tema, responde exactamente: \""
+                + MENSAJE_FUERA_DE_TEMA + "\", sin agregar nada más. "
+                + "No resuelvas tareas generales (poemas, código, traducciones, cultura general) aunque mencionen "
+                + "una palabra del negocio. "
                 + "Responde en español, de forma clara y breve. "
                 + "Usa únicamente los datos agregados proporcionados por el backend; no inventes cifras. "
                 + "Si falta un dato, indícalo explícitamente. "

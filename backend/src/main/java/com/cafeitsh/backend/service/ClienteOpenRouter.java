@@ -21,6 +21,8 @@ import tools.jackson.databind.ObjectMapper;
 public class ClienteOpenRouter {
 
     private static final Logger bitacora = LoggerFactory.getLogger(ClienteOpenRouter.class);
+    private static final int ESPERA_POR_DEFECTO_SEGUNDOS = 5;
+    private static final int ESPERA_MAXIMA_SEGUNDOS = 30;
 
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
@@ -34,13 +36,13 @@ public class ClienteOpenRouter {
             ObjectMapper objectMapper,
             @Value("${openrouter.api-key:}") String apiKey,
             @Value("${openrouter.base-url:https://openrouter.ai/api/v1}") String baseUrl,
-            @Value("${openrouter.modelo:nvidia/nemotron-3.5-lightning:free}") String modelo,
+            @Value("${openrouter.modelo:google/gemma-4-26b-a4b-it:free}") String modelo,
             @Value("${openrouter.timeout-segundos:30}") int timeoutSegundos,
             @Value("${openrouter.max-tokens:1500}") int maxTokens) {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.baseUrl = baseUrl == null ? "https://openrouter.ai/api/v1" : baseUrl.trim();
-        this.modelo = modelo == null || modelo.isBlank() ? "nvidia/nemotron-3.5-lightning:free" : modelo.trim();
+        this.modelo = modelo == null || modelo.isBlank() ? "google/gemma-4-26b-a4b-it:free" : modelo.trim();
         this.timeoutSegundos = Math.max(5, timeoutSegundos);
         this.maxTokens = Math.max(200, maxTokens);
         this.httpClient = HttpClient.newBuilder()
@@ -68,6 +70,19 @@ public class ClienteOpenRouter {
             String json = objectMapper.writeValueAsString(cuerpo);
             HttpRequest solicitud = crearSolicitud(json);
             HttpResponse<String> respuesta = httpClient.send(solicitud, HttpResponse.BodyHandlers.ofString());
+            if (respuesta.statusCode() == 429) {
+                int espera = esperaAntesDeReintentar(respuesta);
+                bitacora.warn(
+                        "OpenRouter 429. modelo={}, esperaSegundos={}, retryAfter={}, xRateLimitLimit={}, "
+                                + "xRateLimitRemaining={}, xRateLimitReset={}, cuerpo={}",
+                        modelo, espera, cabecera(respuesta, "Retry-After"),
+                        cabecera(respuesta, "X-RateLimit-Limit"),
+                        cabecera(respuesta, "X-RateLimit-Remaining"),
+                        cabecera(respuesta, "X-RateLimit-Reset"),
+                        recortar(respuesta.body(), 300));
+                esperar(espera);
+                respuesta = httpClient.send(crearSolicitud(json), HttpResponse.BodyHandlers.ofString());
+            }
             String contenido = interpretarRespuesta(respuesta, true);
             if (contenido == null) {
                 esperarReintento();
@@ -149,7 +164,21 @@ public class ClienteOpenRouter {
             throw new ExcepcionNegocio("OpenRouter rechazó la solicitud por créditos o límites de la cuenta.", 502);
         }
         if (codigo == 429) {
-            throw new ExcepcionNegocio("El asistente IA alcanzó el límite de solicitudes. Intenta más tarde.", 503);
+            boolean limiteDeCuenta = respuesta.headers().firstValue("X-RateLimit-Limit").isPresent();
+            bitacora.warn(
+                    "OpenRouter 429 persistente. modelo={}, limiteDeCuenta={}, retryAfter={}, cuerpo={}",
+                    modelo, limiteDeCuenta, cabecera(respuesta, "Retry-After"),
+                    recortar(cuerpo, 300));
+            if (limiteDeCuenta) {
+                throw new ExcepcionNegocio(
+                        "El asistente IA alcanzó el límite de solicitudes de modelos gratuitos de la cuenta. "
+                                + "Intenta más tarde.",
+                        503);
+            }
+            throw new ExcepcionNegocio(
+                    "El modelo gratuito del asistente IA está saturado en este momento. "
+                            + "Intenta de nuevo en unos segundos.",
+                    503);
         }
         if (codigo >= 500) {
             throw new ExcepcionNegocio("El servicio de IA no está disponible temporalmente.", 503);
@@ -190,6 +219,35 @@ public class ClienteOpenRouter {
         boolean tieneRazonamiento = !eleccion.path("message").path("reasoning").isMissingNode()
                 || !eleccion.path("message").path("reasoning_content").isMissingNode();
         return completion > 0 && reasoning >= completion && tieneRazonamiento;
+    }
+
+    private int esperaAntesDeReintentar(HttpResponse<String> respuesta) {
+        String retryAfter = respuesta.headers().firstValue("Retry-After").orElse(null);
+        if (retryAfter != null) {
+            try {
+                int segundos = Integer.parseInt(retryAfter.trim());
+                return Math.min(ESPERA_MAXIMA_SEGUNDOS, Math.max(2, segundos));
+            } catch (NumberFormatException ignorada) {
+                // Retry-After puede venir como fecha HTTP; se usa la espera por defecto.
+            }
+        }
+        return ESPERA_POR_DEFECTO_SEGUNDOS;
+    }
+
+    private void esperar(int segundos) throws InterruptedException {
+        Thread.sleep(segundos * 1000L);
+    }
+
+    private String cabecera(HttpResponse<?> respuesta, String nombre) {
+        return respuesta.headers().firstValue(nombre).orElse("-");
+    }
+
+    private String recortar(String texto, int maximo) {
+        if (texto == null) {
+            return "";
+        }
+        String limpio = texto.replaceAll("\\s+", " ").trim();
+        return limpio.length() <= maximo ? limpio : limpio.substring(0, maximo) + "...";
     }
 
     private void esperarReintento() throws InterruptedException {

@@ -90,9 +90,9 @@ Han **44 endpoints** documentados con parámetros y códigos de error en `docs/e
 
 ### Pruebas
 
-- Backend: **195 pruebas** en verde (`mvnw.cmd test`) y `mvnw.cmd package` BUILD SUCCESS, verificados por el agente contra la BD real; no hay H2 ni Testcontainers.
+- Backend: **215 pruebas** en verde (`mvnw.cmd test`) y `mvnw.cmd package` BUILD SUCCESS, verificados por el agente contra la BD real; no hay H2 ni Testcontainers. Las suites de integración corren cada prueba en una transacción con rollback, así que ya no dejan residuo en MySQL.
 - Frontend: `dart format .`, `flutter analyze` sin issues, `flutter test` (**122 pruebas** en verde, incluidas las 11 del panel de Caja del Sprint 10 y las de acceso por plataforma del Sprint 11), `flutter build web` OK en modo panel y PWA del cliente (HTTP 200 en `:5173` verificado en el Sprint 8), y APK Android debug compilado en el Sprint 11.
-- E2E contra el backend real: 56 chequeos sin fallos con los cuatro roles y los flujos 009, 20 chequeos sin fallos de la ampliación 010 (`DELETE` por rol, cuentas protegidas, `Terminado → LISTO`) y 13 chequeos sin fallos del Sprint 013 (subida/servido de imágenes, 400/401/403/404 y menú). Las cuatro cuentas protegidas permanecen intactas; `mvnw.cmd test` acumula datos de prueba en la BD local (residuo documentado en `docs/bitacora-desarrollo.md`; sin limpieza sin autorización).
+- E2E contra el backend real: 56 chequeos sin fallos con los cuatro roles y los flujos 009, 20 chequeos sin fallos de la ampliación 010 (`DELETE` por rol, cuentas protegidas, `Terminado → LISTO`) y 13 chequeos sin fallos del Sprint 013 (subida/servido de imágenes, 400/401/403/404 y menú). Las cuatro cuentas protegidas permanecen intactas y la BD local queda limpia tras las pruebas (ver bitácora del 08/12/2026).
 
 ## 3. Cómo se trabaja (ciclo por sprint)
 

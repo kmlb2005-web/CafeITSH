@@ -28,6 +28,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Pruebas de integración del módulo de pedidos (Sprint 2).
@@ -41,6 +42,7 @@ import org.springframework.test.web.servlet.MockMvc;
         "cafeitsh.margen-cierre-minutos=15"
 })
 @AutoConfigureMockMvc
+@Transactional
 class ControladorPedidoTests {
 
     private static final String CONTRASENA = "ClaveSegura123!";

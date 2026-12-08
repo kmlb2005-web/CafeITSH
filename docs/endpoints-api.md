@@ -147,6 +147,15 @@ El panel ADMIN ofrece alta/edición/desactivación y eliminación física de cue
 #### `GET /api/administracion/pedidos?archivado=true|false` — ADMIN
 `archivado` opcional (por defecto `false`). **200**: `[ RespuestaPedido ]`. 403 para otros roles.
 
+### Asistente IA (`/api/administracion/ia`)
+
+#### `GET /api/administracion/ia/resumen?desde=yyyy-MM-dd&hasta=yyyy-MM-dd` — ADMIN
+**200**: `RespuestaResumenIa` con agregados de ventas realizadas (`PAGADO`, `EN_PREPARACION`, `LISTO`, `ENTREGADO`, incluidos archivados), cancelados aparte, pendientes, ticket promedio, top de productos y horas pico. `desde`/`hasta` son opcionales. 403 para otros roles.
+
+#### `POST /api/administracion/ia/chat` — ADMIN
+Entrada: `{ "mensaje": "≤1200 car.", "historial": [ { "rol": "usuario|asistente", "contenido": "..." } ] }` (`historial` opcional, máx. 10). **200**: `{ "respuesta", "resumenContexto", "generadoEn" }`.
+El asistente solo atiende preguntas con contexto de la app (spec 019). Si la pregunta es de otro tema, responde **200** con `respuesta` fija («Solo puedo responder preguntas con contexto de la app: ventas, pedidos, productos, cancelaciones, horarios y demás información del negocio de la Cafetería ITSH.»), `resumenContexto: null` y **sin** llamar al modelo. Errores: 400 mensaje inválido, 403, 502/503 si falla OpenRouter o falta la clave. Un **429** de OpenRouter se reintenta una vez con espera (`Retry-After`); si persiste, responde 503 con mensaje que distingue límite de la cuenta de saturación del proveedor.
+
 ## 7. Pedidos y pago del cliente
 
 ### Objeto `RespuestaPedido`
