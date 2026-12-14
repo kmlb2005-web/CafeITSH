@@ -3,6 +3,8 @@
 > Plan original acordado con el equipo. Reproducido tal cual fue aprobado.
 > **Estado (30/11/2026):** Sprints 0 a 6 completados y verificados; ampliaciones 009 y 010 implementadas y verificadas localmente. La 009 dejó a ADMIN solo administrar; la 010 agregó limpieza física controlada, eliminación ADMIN y el texto `Terminado` de cocina. Detalle en `docs/bitacora-desarrollo.md`. `specs/009-operacion-por-rol/spec.md` prevalece donde contradiga a specs anteriores; `specs/010-limpieza-y-crud-eliminacion/spec.md` prevalece en borrado físico controlado, eliminación ADMIN y texto `Terminado` de cocina.
 
+> **Estado del repositorio (14/12/2026):** todo lo documentado aquí quedó commiteado y subido a `main` y a la rama `migracion-postgresql` (commits `28b7b75` y `8e0433d`); las marcas «(sin commit)» y «sin commit ni push» de las secciones siguientes describen el estado en el momento de cada una y quedan históricas.
+
 **Regla de ritmo:** cada módulo = un sprint. Al terminar un sprint entrego reporte + documentación, y **espero tu autorización explícita** antes de tocar el siguiente. Sin autorización, no avanzo.
 
 **Nota para el equipo:** los sprints 2 en adelante los ejecutarán los compañeros. Cada sección incluye el alcance mínimo, las dependencias y **las preguntas que deben resolverse con el patrocinador antes de redactar la spec** (regla del proyecto: no se inventan requisitos ni reglas de negocio).

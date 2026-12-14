@@ -1011,4 +1011,13 @@ eliminación ADMIN y ese texto.
 - **Verificación frontend:** `flutter analyze` → **0 issues**; `flutter test` → **127 pruebas, 0 fallos**.
 - **Pendientes:** commit/push no autorizados; instalación y revisión visual del logo en un dispositivo real; la PWA y la pantalla de bienvenida conservan el ícono default (no autorizados en esta tarea).
 
+---
+
+## Estado del repositorio (14/12/2026) - todo commiteado y subido
+
+- **Situación:** todo el trabajo acumulado quedó commiteado y subido a `origin/main` y a la rama `origin/migracion-postgresql`. Commits: `28b7b75` («Specs 020-022: migracion a PostgreSQL, dockerizacion y pestanas tipo pastilla», 81 archivos) y `8e0433d` («Documentacion: README con arranque por Docker y .env.example para PostgreSQL»). Ambas ramas apuntan al mismo commit, la rama tiene su upstream configurado y el árbol de trabajo está limpio.
+- **Relevancia para las entradas anteriores:** las marcas históricas «(sin commit)», «sin commit ni push» y «commit/push no autorizados» describen el estado de cada sección en el momento en que se escribió; a partir del 14/12/2026 quedan sin efecto. Se actualizó el texto de estado de `AGENTS.md` y de `docs/sprints.md` para reflejarlo.
+- **Verificación previa al push:** `flutter test` → **127 pruebas, 0 fallos** (el aviso de `panes_lectura_test.dart:470` sobre «Perfil» es preexistente y no bloquea). Revisión del contenido: sin `database/.env` (sigue en `.gitignore`), sin claves ni contraseñas (solo placeholders `${DB_PASSWORD}`/`${JWT_SECRET}`), sin `build/` ni `.dart_tool/`; `database/.env.example` solo con marcadores de posición. El backend no se modificó en esa sesión (sus 215 pruebas y `BUILD SUCCESS` quedan registrados en la entrada de la spec 020).
+- **Limpieza de stash:** se descartó `stash@{0}` («On main: trabajo local antes de traer main (Sprint 5 parcial)», creado el 05/12/2026). Contenía solo documentación: una versión borrador de la sección del Sprint 5 que describía una clase `ControladorSeguridadEndpointsTests` con 6 pruebas de seguridad **que nunca existió** en el repositorio (verificado: no hay ni el archivo ni sus métodos), más ajustes de estado en `AGENTS.md`, esta bitácora y `docs/sprints.md` que las entradas actuales ya cubren; el Sprint 5 real está documentado con `specs/cierre/spec.md` y `ConfiguracionCorsTests.java`. El parche se guardó como respaldo antes de descartarlo en `C:\Users\tsssb\AppData\Local\Temp\opencode\stash_sprint5_20261205.patch`.
+
 
