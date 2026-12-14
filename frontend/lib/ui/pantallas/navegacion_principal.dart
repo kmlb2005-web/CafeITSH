@@ -116,7 +116,12 @@ class _NavegacionPrincipalState extends State<NavegacionPrincipal> {
     final rol = ExperienciasPorRol.normalizar(Sesion.usuario?.rol);
     final indice = ExperienciasPorRol.destinos(rol)
         .indexWhere((DestinoNavegacion destino) => destino.id == id);
-    if (indice >= 0) setState(() => _indice = indice);
+    if (indice < 0) {
+      // Aviso en lugar de ignorar en silencio un destino inexistente.
+      debugPrint('Aviso de navegación: destino "$id" no existe para $rol.');
+      return;
+    }
+    setState(() => _indice = indice);
   }
 
   /// Tras pagar, deja solo el shell debajo del estado del pedido: evita que

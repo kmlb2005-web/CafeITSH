@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * Pruebas de integración del módulo de autenticación y usuarios.
- * Requieren MySQL en ejecución (docker compose up en database/) y las
+ * Requieren PostgreSQL en ejecución (docker compose up en database/) y las
  * variables de entorno DB_PASSWORD y JWT_SECRET.
  *
  * Los correos llevan sufijo único para no chocar entre ejecuciones.

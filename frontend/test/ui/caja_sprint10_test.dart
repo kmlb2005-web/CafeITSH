@@ -193,6 +193,8 @@ void main() {
       find.byKey(const Key('caja-busqueda-pedidos')),
       'ana',
     );
+    // La búsqueda de cobrar usa debounce de 350 ms.
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
     expect(find.text('#1'), findsOneWidget);
@@ -200,6 +202,7 @@ void main() {
     expect(find.text('#2'), findsNothing);
 
     await tester.enterText(find.byKey(const Key('caja-busqueda-pedidos')), '');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hora de entrega'));
     await tester.pumpAndSettle();

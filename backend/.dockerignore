@@ -1,0 +1,6 @@
+# Exclusiones de contexto de build (spec 021).
+target/
+imagenes/
+.git/
+.gitignore
+*.md

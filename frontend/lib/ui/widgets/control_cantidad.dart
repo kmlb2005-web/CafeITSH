@@ -12,17 +12,30 @@ class ControlCantidad extends StatelessWidget {
   /// comportamiento del control.
   final bool compacto;
 
+  /// Límite inferior opcional. Al definirlo, el botón de quitar se
+  /// deshabilita en ese valor (por defecto se deshabilita en 0, que es el
+  /// comportamiento del carrito, donde bajar de 1 elimina el ítem).
+  final int? min;
+
+  /// Límite superior opcional: al definirlo, el botón de agregar se
+  /// deshabilita al alcanzarlo en lugar de pulsarse sin efecto.
+  final int? max;
+
   const ControlCantidad({
     super.key,
     required this.cantidad,
     required this.alCambiar,
     this.compacto = false,
+    this.min,
+    this.max,
   });
 
   @override
   Widget build(BuildContext context) {
     final double lado = compacto ? 30 : 36;
     final double tamanoIcono = compacto ? 16 : 20;
+    final int limiteInferior = min ?? 0;
+    final int? tope = max;
 
     Widget boton({
       required IconData icono,
@@ -30,8 +43,11 @@ class ControlCantidad extends StatelessWidget {
       required bool principal,
       required String descripcion,
     }) {
+      final bool sinRango = principal
+          ? (tope != null && cantidad >= tope)
+          : cantidad <= limiteInferior;
       return IconButton(
-        onPressed: !principal && cantidad == 0 ? null : () => alCambiar(delta),
+        onPressed: sinRango ? null : () => alCambiar(delta),
         tooltip: descripcion,
         icon: Icon(icono, size: tamanoIcono),
         constraints: BoxConstraints.tightFor(width: lado, height: lado),
@@ -43,6 +59,10 @@ class ControlCantidad extends StatelessWidget {
           foregroundColor: principal
               ? TemaCafeteria.blanco
               : TemaCafeteria.azulMarino,
+          disabledBackgroundColor: principal
+              ? TemaCafeteria.borde
+              : Colors.transparent,
+          disabledForegroundColor: TemaCafeteria.textoSuave,
           minimumSize: Size.square(lado),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),

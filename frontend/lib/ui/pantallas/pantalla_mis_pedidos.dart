@@ -10,6 +10,7 @@ import '../widgets/formularios_operativos.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/panel_estado.dart';
 import '../widgets/pestanas_azules.dart';
+import '../widgets/pestanas_pastilla.dart';
 import '../widgets/tarjeta_cafeteria.dart';
 
 /// Lista de pedidos del cliente o del archivo histórico del ADMIN
@@ -49,6 +50,10 @@ class _PantallaMisPedidosState extends State<PantallaMisPedidos>
   final List<int> _paginas = <int>[0, 0];
   List<Pedido> _pedidos = <Pedido>[];
   bool _cargando = true;
+
+  /// true solo en la primera carga: las recargas (pull-to-refresh y
+  /// cancelación) no sustituyen el contenido con el spinner de PanelEstado.
+  bool _cargaInicial = true;
   String? _error;
 
   @override
@@ -81,19 +86,66 @@ class _PantallaMisPedidosState extends State<PantallaMisPedidos>
       setState(() {
         _pedidos = pedidos;
         _cargando = false;
+        _cargaInicial = false;
+        _reajustarPaginas();
       });
     } on ExcepcionApi catch (fallo) {
       if (!mounted) return;
       setState(() {
         _error = fallo.mensaje;
         _cargando = false;
+        _cargaInicial = false;
       });
     } catch (fallo) {
       if (!mounted) return;
       setState(() {
         _error = mensajeDeError(fallo, 'No se pudo cargar tus pedidos.');
         _cargando = false;
+        _cargaInicial = false;
       });
+    }
+  }
+
+  /// Recarga tolerante después de una cancelación: se cierra el diálogo apenas
+  /// se resuelve la cancelación y cualquier fallo de la recarga se avisa con
+  /// un SnackBar, sin mostrar el falso "No se pudo cancelar el pedido".
+  Future<void> _recargarTrasCancelar() async {
+    try {
+      final pedidos = widget.cargarPedidos != null
+          ? await widget.cargarPedidos!()
+          : await widget.repositorio.listarPedidos(false);
+      if (!mounted) return;
+      setState(() {
+        _pedidos = pedidos;
+        _error = null;
+        _reajustarPaginas();
+      });
+    } catch (fallo) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            mensajeDeError(
+              fallo,
+              'Pedido cancelado, pero no se pudo actualizar la lista.',
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Reajusta el índice de página guardado al tamaño real de la lista: si la
+  /// recarga trae menos pedidos, la pestaña no puede quedar apuntando a una
+  /// página inexistente.
+  void _reajustarPaginas() {
+    for (int pestana = 0; pestana < _paginas.length; pestana++) {
+      final int total = _filtrar(pestana == 0).length;
+      final int paginas = total == 0
+          ? 1
+          : (total + _porPagina - 1) ~/ _porPagina;
+      if (_paginas[pestana] > paginas - 1) _paginas[pestana] = paginas - 1;
+      if (_paginas[pestana] < 0) _paginas[pestana] = 0;
     }
   }
 
@@ -105,8 +157,10 @@ class _PantallaMisPedidosState extends State<PantallaMisPedidos>
         pedido: pedido,
         alCancelar: (Map<String, dynamic> datos) async {
           await widget.repositorio.cancelarPedido(pedido.id, datos);
-          await _cargar();
+          // El diálogo se cierra apenas se resuelve la cancelación: un fallo
+          // posterior de la recarga no debe hacer creer que falló.
           if (mounted) cerrar();
+          await _recargarTrasCancelar();
         },
       ),
     );
@@ -239,12 +293,18 @@ class _PantallaMisPedidosState extends State<PantallaMisPedidos>
               ),
               PestanasAzules(
                 padding: EdgeInsets.fromLTRB(margen, 8, margen, 10),
-                child: _pestanas(),
+                child: PestanasPastilla(
+                  control: _control,
+                  pestanas: const <Pastilla>[
+                    Pastilla('En curso', IconosCafeteria.reloj),
+                    Pastilla('Historial', IconosCafeteria.pedidos),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               Expanded(
                 child: PanelEstado(
-                  cargando: _cargando,
+                  cargando: _cargando && _cargaInicial,
                   error: _error,
                   mensajeVacio: '',
                   alReintentar: _error == null ? null : _cargar,
@@ -261,75 +321,6 @@ class _PantallaMisPedidosState extends State<PantallaMisPedidos>
           );
         },
       ),
-    );
-  }
-
-  Widget _pestanas() {
-    return AnimatedBuilder(
-      animation: _control,
-      builder: (BuildContext context, Widget? _) {
-        return Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          children: <Widget>[
-            _pastilla('En curso', IconosCafeteria.reloj, 0),
-            _pastilla('Historial', IconosCafeteria.pedidos, 1),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _pastilla(String texto, IconData icono, int indice) {
-    final bool activa = _control.index == indice;
-    final Color color = activa ? TemaCafeteria.azulCaja : TemaCafeteria.blanco;
-    final Color borde = activa
-        ? TemaCafeteria.blanco
-        : TemaCafeteria.blanco.withValues(alpha: 0.35);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Material(
-          color: activa ? TemaCafeteria.blanco : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: () => _control.animateTo(indice),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: borde),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Icon(icono, size: 17, color: color),
-                  const SizedBox(width: 6),
-                  Text(
-                    texto,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: TemaCafeteria.textoAyuda,
-                      fontWeight: activa ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          height: 3,
-          width: activa ? 56 : 0,
-          decoration: BoxDecoration(
-            color: TemaCafeteria.naranja,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-      ],
     );
   }
 

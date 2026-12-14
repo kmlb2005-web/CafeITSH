@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Logo Cafetería ITSH — paleta de docs/DESIGN.md: azul #0B1F44, naranja #FF7A1A, blanco #FFFFFF -->
+  <rect width="512" height="512" fill="#0B1F44"/>
+  <g transform="translate(0,-20)">
+    <!-- Vapor -->
+    <path d="M232 210 C214 190 246 176 230 154 C220 140 236 128 232 114"
+          fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" opacity="0.9"/>
+    <path d="M290 210 C272 190 304 176 288 154 C278 140 294 128 290 114"
+          fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" opacity="0.9"/>
+    <!-- Asa -->
+    <path d="M358 272 C412 276 428 316 404 344 C392 358 372 362 352 356"
+          fill="none" stroke="#FF7A1A" stroke-width="26" stroke-linecap="round"/>
+    <!-- Taza -->
+    <path d="M150 236 H362 L344 360 C341 384 322 398 300 398 H212 C190 398 171 384 168 360 Z"
+          fill="#FF7A1A"/>
+    <!-- Bandilla -->
+    <rect x="150" y="236" width="212" height="24" fill="#FFFFFF" opacity="0.92"/>
+    <!-- Plato -->
+    <rect x="136" y="420" width="240" height="30" rx="15" fill="#FFFFFF"/>
+  </g>
+</svg>

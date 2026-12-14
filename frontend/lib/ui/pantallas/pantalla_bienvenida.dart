@@ -41,6 +41,10 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
 
   ModoAplicacion get _modo => widget.modo ?? ModoApp.actual;
 
+  /// Correo mínimo válido: algo antes de la arroba, algo después y un punto
+  /// que separe el dominio (sin espacios).
+  static final RegExp _correoValido = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
   /// El registro de cuentas solo aplica a la app del cliente (spec 018);
   /// las cuentas del personal las crea ADMIN.
   bool get _permiteRegistro => _modo == ModoAplicacion.cliente;
@@ -136,7 +140,9 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                       'Cafetería ITSH',
                       style: TextStyle(
                         color: TemaCafeteria.azulMarino,
-                        fontSize: compacto ? 28 : 34,
+                        fontSize: compacto
+                            ? TemaCafeteria.textoDestacado
+                            : TemaCafeteria.textoHero,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -211,7 +217,8 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
     return ChoiceChip(
       label: Text(texto),
       selected: seleccionado,
-      onSelected: (_) => _cambiarModo(registro),
+      // Mientras se procesa el envío no se cambia de modo.
+      onSelected: _procesando ? null : (_) => _cambiarModo(registro),
     );
   }
 
@@ -241,7 +248,9 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                     Text(
                       _registro ? 'Crea tu cuenta' : 'Bienvenido de nuevo',
                       style: TextStyle(
-                        fontSize: compacto ? 24 : 28,
+                        fontSize: compacto
+                            ? TemaCafeteria.textoTituloGrande
+                            : TemaCafeteria.textoDestacado,
                         fontWeight: FontWeight.w800,
                         color: TemaCafeteria.azulMarino,
                       ),
@@ -344,7 +353,7 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                         prefixIcon: Icon(Icons.mail_outline),
                       ),
                       validator: (valor) =>
-                          valor == null || !valor.contains('@')
+                          valor == null || !_correoValido.hasMatch(valor.trim())
                           ? 'Escribe un correo válido.'
                           : null,
                     ),
@@ -386,7 +395,9 @@ class _PantallaBienvenidaState extends State<PantallaBienvenida> {
                     if (_permiteRegistro) ...<Widget>[
                       const SizedBox(height: 12),
                       TextButton(
-                        onPressed: () => _cambiarModo(!_registro),
+                        onPressed: _procesando
+                            ? null
+                            : () => _cambiarModo(!_registro),
                         child: Text(
                           _registro
                               ? '¿Ya tienes cuenta? Inicia sesión'

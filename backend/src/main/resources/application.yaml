@@ -3,7 +3,7 @@ spring:
     name: cafeITSH
 
   datasource:
-    url: jdbc:mysql://localhost:3307/cafeitsh_db?useSSL=false&serverTimezone=America/Mexico_City&allowPublicKeyRetrieval=true
+    url: jdbc:postgresql://localhost:5432/cafeitsh_db
     username: cafe_admin
     password: ${DB_PASSWORD}
 

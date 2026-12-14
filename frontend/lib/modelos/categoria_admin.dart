@@ -11,7 +11,7 @@ class CategoriaAdmin {
 
   factory CategoriaAdmin.desdeJson(Map<String, dynamic> datos) {
     return CategoriaAdmin(
-      id: (datos['id'] as num).toInt(),
+      id: (datos['id'] as num?)?.toInt() ?? 0,
       nombre: datos['nombre']?.toString() ?? '',
       activa: datos['activa'] as bool? ?? true,
     );

@@ -23,8 +23,14 @@ enum ModuloIlustracion {
   bienvenida,
 }
 
-/// Encabezado estándar de la aplicación (spec 014): fondo claro, título azul
-/// marino, subtítulo gris azulado e ilustración del módulo al extremo derecho.
+/// Encabezado estándar de la aplicación (spec 014, unificado 10/12/2026):
+/// todos los módulos comparten la identidad azul del módulo de Caja (specs
+/// 015/016/017) — fondo `azulCaja`, título blanco, subtítulo blanco al 72 %,
+/// ilustración adaptada sobre fondo oscuro e iconos blancos (volver, acciones)
+/// — con esquinas inferiores rectas para que las bandas de pestañas
+/// (`PestanasAzules`) se fusionen sin costuras. Cuando se define una franja
+/// inferior (como la de Caja) o se pide `redondearInferior` (spec 022, para
+/// los apartados sin pestañas) el borde inferior es redondeado.
 ///
 /// Es configurables el título, el subtítulo, la ilustración, las acciones
 /// (por ejemplo cerrar sesión) y una franja inferior (pestañas). El botón de
@@ -39,13 +45,18 @@ class EncabezadoPantalla extends StatelessWidget {
   final Widget? inferior;
   final EdgeInsetsGeometry padding;
 
-  /// Fondo opcional del encabezado. Cuando se define, el módulo adquiere una
-  /// identidad propia (por ejemplo, el azul de Caja en la spec 015) y la
+  /// Tono opcional para sobrescribir el estilo unificado (fondo azul de Caja).
+  /// Cuando se define, el módulo adquiere una identidad propia y la
   /// ilustración se adapta para verse sobre fondo oscuro.
   final Color? colorFondo;
   final Color? colorTitulo;
   final Color? colorSubtitulo;
   final Color? colorIcono;
+
+  /// Cierra el banner con las esquinas inferiores redondeadas aunque no haya
+  /// franja de pestañas (spec 022): los apartados sin pestañas comparten el
+  /// mismo aspecto que «Pedidos archivados».
+  final bool redondearInferior;
 
   const EncabezadoPantalla({
     super.key,
@@ -60,23 +71,30 @@ class EncabezadoPantalla extends StatelessWidget {
     this.colorTitulo,
     this.colorSubtitulo,
     this.colorIcono,
+    this.redondearInferior = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final bool puedeVolver = mostrarVolver && Navigator.of(context).canPop();
-    final bool propio = colorFondo != null;
+    // Estilo unificado: identidad azul de Caja por defecto, con posibilidad de
+    // sobrescribir cada tono si un módulo lo necesita.
+    final Color fondo = colorFondo ?? TemaCafeteria.azulCaja;
+    final Color tonoTitulo = colorTitulo ?? TemaCafeteria.blanco;
+    final Color tonoSubtitulo =
+        colorSubtitulo ?? TemaCafeteria.blanco.withValues(alpha: 0.72);
+    final Color tonoIcono = colorIcono ?? TemaCafeteria.blanco;
     return SafeArea(
       bottom: false,
       child: Container(
-        decoration: propio
-            ? BoxDecoration(
-                color: colorFondo,
-                borderRadius: const BorderRadius.vertical(
+        decoration: BoxDecoration(
+          color: fondo,
+          borderRadius: inferior == null && !redondearInferior
+              ? null
+              : const BorderRadius.vertical(
                   bottom: Radius.circular(TemaCafeteria.radioTarjeta),
                 ),
-              )
-            : null,
+        ),
         child: Padding(
           padding: padding,
           child: LayoutBuilder(
@@ -99,11 +117,9 @@ class EncabezadoPantalla extends StatelessWidget {
                           onPressed: () => Navigator.of(context).maybePop(),
                           tooltip: 'Volver',
                           icon: const Icon(IconosCafeteria.volver),
-                          style: colorIcono == null
-                              ? null
-                              : IconButton.styleFrom(
-                                  foregroundColor: colorIcono,
-                                ),
+                          style: IconButton.styleFrom(
+                            foregroundColor: tonoIcono,
+                          ),
                         ),
                         const SizedBox(width: 2),
                       ],
@@ -115,7 +131,7 @@ class EncabezadoPantalla extends StatelessWidget {
                             Text(
                               titulo,
                               style: TextStyle(
-                                color: colorTitulo ?? TemaCafeteria.azulMarino,
+                                color: tonoTitulo,
                                 fontSize: compacto
                                     ? TemaCafeteria.textoTituloGrande
                                     : TemaCafeteria.textoDestacado,
@@ -128,9 +144,7 @@ class EncabezadoPantalla extends StatelessWidget {
                               Text(
                                 subtitulo!,
                                 style: TextStyle(
-                                  color:
-                                      colorSubtitulo ??
-                                      TemaCafeteria.textoSuave,
+                                  color: tonoSubtitulo,
                                   fontSize: compacto
                                       ? TemaCafeteria.textoAyuda
                                       : TemaCafeteria.textoBoton,
@@ -140,12 +154,23 @@ class EncabezadoPantalla extends StatelessWidget {
                           ],
                         ),
                       ),
-                      ...acciones,
+                      for (final Widget accion in acciones)
+                        IconButtonTheme(
+                          data: IconButtonThemeData(
+                            style: IconButton.styleFrom(
+                              foregroundColor: tonoIcono,
+                            ),
+                          ),
+                          child: IconTheme.merge(
+                            data: IconThemeData(color: tonoIcono),
+                            child: accion,
+                          ),
+                        ),
                       const SizedBox(width: 8),
                       IlustracionModulo(
                         modulo: ilustracion,
                         lado: lado,
-                        sobreOscuro: propio,
+                        sobreOscuro: true,
                       ),
                     ],
                   ),

@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/plataforma/seleccion_imagen.dart';
 import '../../core/red/excepciones.dart';
 import '../../modelos/categoria_admin.dart';
+import '../../modelos/formato.dart';
 import '../../modelos/imagen_elegida.dart';
 import '../../modelos/pedido.dart';
 import '../../modelos/producto_admin.dart';
@@ -14,29 +16,42 @@ Future<void> mostrarFormulario({
   required BuildContext context,
   required String titulo,
   required Widget Function(void Function() cerrar) contenido,
+
+  /// Señal de una operación en curso: mientras esté activa, el botón
+  /// "Cerrar" queda deshabilitado para no cerrar sobre la petición (hallazgo 6).
+  ValueListenable<bool>? operacionEnCurso,
 }) {
   return showDialog<void>(
     context: context,
     builder: (BuildContext contexto) {
       void cerrarDialogo() {
+        // Nunca se cierra sobre un diálogo ya desmontado (hallazgo 6).
+        if (!contexto.mounted) return;
         final navegador = Navigator.of(contexto);
         if (navegador.canPop()) navegador.pop();
       }
 
-      return StatefulBuilder(
-        builder:
-            (BuildContext contextoDialogo, void Function(void Function()) _) {
-              return AlertDialog(
-                title: Text(titulo),
-                content: SingleChildScrollView(child: contenido(cerrarDialogo)),
-                actions: <Widget>[
-                  TextButton(
-                    onPressed: cerrarDialogo,
-                    child: const Text('Cerrar'),
-                  ),
-                ],
-              );
-            },
+      final Widget formulario = contenido(cerrarDialogo);
+
+      Widget dialogo(bool ocupado) {
+        return AlertDialog(
+          title: Text(titulo),
+          content: SingleChildScrollView(child: formulario),
+          actions: <Widget>[
+            TextButton(
+              onPressed: ocupado ? null : cerrarDialogo,
+              child: const Text('Cerrar'),
+            ),
+          ],
+        );
+      }
+
+      final ValueListenable<bool>? operacion = operacionEnCurso;
+      if (operacion == null) return dialogo(false);
+      return ValueListenableBuilder<bool>(
+        valueListenable: operacion,
+        builder: (BuildContext contextoDialogo, bool ocupado, Widget? hijo) =>
+            dialogo(ocupado),
       );
     },
   );
@@ -657,8 +672,8 @@ class _FormularioPagoState extends State<FormularioPago> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Text('Pedido ${widget.pedido.folio} · ${widget.pedido.clienteNombre}'),
-        Text('Total a cobrar: ${widget.pedido.total.toStringAsFixed(2)}'),
+        Text('Pedido ${widget.pedido.folio} · ${widget.pedido.nombreVisible}'),
+        Text('Total a cobrar: ${Formato.dinero(widget.pedido.total)}'),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _metodoPago,
@@ -713,12 +728,18 @@ class _FormularioPagoState extends State<FormularioPago> {
         'referencia': referencia,
       });
     } on ExcepcionApi catch (fallo) {
-      if (mounted) setState(() => _error = fallo.mensaje);
-      widget.alFallar?.call(fallo.mensaje);
+      // El diálogo permanece abierto con el error junto al formulario para
+      // que el cobro pueda reintentarse (hallazgo 7).
+      if (mounted) {
+        setState(() => _error = fallo.mensaje);
+        widget.alFallar?.call(fallo.mensaje);
+      }
     } catch (fallo) {
       final mensaje = mensajeDeError(fallo, 'No se pudo registrar el pago.');
-      if (mounted) setState(() => _error = mensaje);
-      widget.alFallar?.call(mensaje);
+      if (mounted) {
+        setState(() => _error = mensaje);
+        widget.alFallar?.call(mensaje);
+      }
     } finally {
       if (mounted) setState(() => _guardando = false);
     }
@@ -766,7 +787,7 @@ class _FormularioCancelacionState extends State<FormularioCancelacion> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Text('Pedido ${widget.pedido.folio} · ${widget.pedido.clienteNombre}'),
+        Text('Pedido ${widget.pedido.folio} · ${widget.pedido.nombreVisible}'),
         const SizedBox(height: 12),
         TextField(
           controller: _motivo,
@@ -784,12 +805,19 @@ class _FormularioCancelacionState extends State<FormularioCancelacion> {
           value: _requiereReembolso,
           onChanged: _guardando
               ? null
-              : (bool valor) => setState(() => _requiereReembolso = valor),
+              : (bool valor) => setState(() {
+                  _requiereReembolso = valor;
+                  // Sin reembolso no puede haber reembolso registrado
+                  // manualmente (hallazgo 13).
+                  if (!valor) _reembolsoRegistrado = false;
+                }),
           title: const Text('Requiere reembolso'),
         ),
         SwitchListTile(
           value: _reembolsoRegistrado,
-          onChanged: _guardando
+          // Queda apagado e inaccesible mientras no se requiera reembolso
+          // (hallazgo 13).
+          onChanged: (_guardando || !_requiereReembolso)
               ? null
               : (bool valor) => setState(() => _reembolsoRegistrado = valor),
           title: const Text('Reembolso registrado manualmente'),

@@ -348,7 +348,8 @@ void main() {
     await tester.tap(find.text('Enviar'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Falla IA'), findsOneWidget);
+    expect(find.text('No se pudo enviar el mensaje.'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
   });
 
   testWidgets('caja muestra corte real y acciones operativas', (
@@ -754,6 +755,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Marcar entregado'));
+    await tester.pumpAndSettle();
+
+    // La entrega es irreversible y la spec 009 pide confirmación previa.
+    await tester.tap(find.text('Entregar'));
     await tester.pumpAndSettle();
 
     expect(idEntregado, 7);

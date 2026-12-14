@@ -56,11 +56,11 @@ cafeITSH/
 
 ### Responsabilidades
 
-- `backend/`: lógica del servidor, API REST, autenticación y conexión con MySQL.
+- `backend/`: lógica del servidor, API REST, autenticación y conexión con PostgreSQL.
 - `frontend/`: aplicación móvil Flutter del Sprint 6; consume autenticación,
   menú y pedidos mediante repositorios; URL base centralizada en
   `lib/config/configuracion_api.dart`.
-- `database/`: configuración de Docker y servicio MySQL.
+- `database/`: configuración de Docker y servicio PostgreSQL (y respaldo del servicio MySQL).
 - `docs/`: documentación general, arquitectura, reglas y decisiones técnicas.
 - `specs/`: especificaciones funcionales y técnicas de cada módulo.
 
@@ -75,7 +75,7 @@ Si la estructura real difiere de este documento, inspeccionar primero el reposit
 | Gestor de dependencias | Maven |
 | Frontend | Flutter |
 | Lenguaje frontend | Dart |
-| Base de datos | MySQL 8 |
+| Base de datos | PostgreSQL 17 |
 | Contenedores | Docker y Docker Compose |
 | Control de versiones | Git |
 
@@ -95,9 +95,9 @@ No sustituir estas tecnologías sin autorización.
 
 - Puerto HTTP: `8081`.
 - Base de datos: `cafeitsh_db`.
-- Motor: MySQL 8.
-- Host MySQL desde Windows: `localhost`.
-- Puerto MySQL publicado: `3307`.
+- Motor: PostgreSQL 17.
+- Host de la base desde Windows: `localhost`.
+- Puerto publicado: `5432`.
 - Usuario de base de datos: `cafe_admin`.
 
 La conexión se configura en:
@@ -162,18 +162,23 @@ Ejecutar desde `backend/`:
 
 En Windows, utilizar `mvnw.cmd`.
 
-## 5. Base de datos — MySQL
+## 5. Base de datos — PostgreSQL
 
 ### Configuración actual
 
-MySQL se ejecuta mediante Docker Compose.
+PostgreSQL se ejecuta mediante Docker Compose.
 
-- Contenedor: `cafeitsh-mysql`.
-- Imagen: `mysql:8.0`.
-- Puerto del host: `3307`.
-- Puerto interno del contenedor: `3306`.
+- Contenedor: `cafeitsh-postgres`.
+- Imagen: `postgres:17`.
+- Puerto del host: `5432`.
+- Puerto interno del contenedor: `5432`.
 - Base de datos: `cafeitsh_db`.
 - Usuario de aplicación: `cafe_admin`.
+
+(El servicio anterior, MySQL 8 en `cafeitsh-mysql`/`3307`, quedó comentado
+en `docker-compose.yml` y su volumen `mysql_data` se conserva como respaldo
+de los datos previos a la migración de la spec 020; no borrar sin
+autorización.)
 
 ### Reglas
 
@@ -193,7 +198,10 @@ Flyway está integrado desde el Sprint 0 (aprobado por el equipo).
 
 - Las migraciones viven en `backend/src/main/resources/db/migraciones/`.
 - Cada cambio de esquema debe tener una migración nueva (`V2`, `V3`, ...).
-- No modificar migraciones que ya hayan sido aplicadas.
+- No modificar migraciones que ya hayan sido aplicadas. Excepción documentada
+  (spec 020): al migrar de MySQL a PostgreSQL la base partió vacía, por lo
+  que V1–V6 se reescribieron con sintaxis de PostgreSQL; a partir de ahí la
+  regla sigue vigente.
 - No crear tablas manualmente sin documentar el cambio.
 - Mantener las migraciones versionadas en Git y registrar el cambio en `docs/bitacora-desarrollo.md`.
 

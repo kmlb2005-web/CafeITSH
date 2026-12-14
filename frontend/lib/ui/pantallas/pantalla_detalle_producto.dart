@@ -83,7 +83,9 @@ class _PantallaDetalleProductoState extends State<PantallaDetalleProducto> {
               child: Text(
                 producto.nombre,
                 style: TextStyle(
-                  fontSize: ancho < 400 ? 22 : 26,
+                  fontSize: ancho < 400
+                      ? TemaCafeteria.textoTituloGrande
+                      : TemaCafeteria.textoDestacado,
                   fontWeight: FontWeight.w800,
                   color: TemaCafeteria.azulMarino,
                 ),
@@ -129,6 +131,9 @@ class _PantallaDetalleProductoState extends State<PantallaDetalleProducto> {
             alignment: Alignment.centerLeft,
             child: ControlCantidad(
               cantidad: _cantidad,
+              // Rango del detalle: de 1 a 20 por pedido y producto.
+              min: 1,
+              max: 20,
               alCambiar: (cambio) =>
                   setState(() => _cantidad = (_cantidad + cambio).clamp(1, 20)),
             ),

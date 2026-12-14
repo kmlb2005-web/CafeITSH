@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/red/excepciones.dart';
 import '../../modelos/formato.dart';
 import '../../modelos/mensaje_chat_ia.dart';
 import '../../modelos/resumen_ia.dart';
@@ -57,10 +58,13 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
         _resumen = resumen;
         _cargandoResumen = false;
       });
-    } catch (e) {
+    } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _errorResumen = e.toString().replaceFirst('ExcepcionApi: ', '');
+        _errorResumen = mensajeDeError(
+          fallo,
+          'No se pudo cargar el resumen del asistente.',
+        );
         _cargandoResumen = false;
       });
     }
@@ -69,6 +73,10 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
   Future<void> _enviar() async {
     final texto = _controlador.text.trim();
     if (texto.isEmpty || _enviando) return;
+    // El historial se captura antes de mutar `_mensajes`: así el mensaje
+    // actual no viaja duplicado (el backend lo agrega por su cuenta) y solo
+    // se envían los últimos 10 para respetar `@Size(max = 10)`.
+    final historial = List<MensajeChatIa>.of(_mensajes);
     setState(() {
       _enviando = true;
       _errorChat = null;
@@ -78,11 +86,9 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
     try {
       final respuesta = await widget.repositorio.enviarMensaje(
         texto,
-        List<MensajeChatIa>.from(
-          _mensajes
-              .where((m) => m.contenido != texto || m.rol != 'usuario')
-              .toList(),
-        )..add(MensajeChatIa(rol: 'usuario', contenido: texto)),
+        historial.length > 10
+            ? historial.sublist(historial.length - 10, historial.length)
+            : historial,
       );
       if (!mounted) return;
       setState(() {
@@ -100,10 +106,20 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
           curve: Curves.easeOut,
         );
       }
-    } catch (e) {
+    } catch (fallo) {
       if (!mounted) return;
+      // Se descarta el mensaje que no se entregó y se conserva el texto
+      // escrito para poder reintentar el envío.
       setState(() {
-        _errorChat = e.toString().replaceFirst('ExcepcionApi: ', '');
+        if (_mensajes.isNotEmpty &&
+            _mensajes.last.rol == 'usuario' &&
+            _mensajes.last.contenido == texto) {
+          _mensajes.removeLast();
+        }
+        if (_controlador.text.trim().isEmpty) {
+          _controlador.text = texto;
+        }
+        _errorChat = mensajeDeError(fallo, 'No se pudo enviar el mensaje.');
         _enviando = false;
       });
     }
@@ -147,6 +163,29 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
                         '${resumen.pedidosCancelados} (${Formato.dinero(resumen.montoCancelado)})',
                       ),
                       _dato('Pendientes', resumen.pedidosPendientes.toString()),
+                      if (resumen.topProductos.isNotEmpty)
+                        _dato(
+                          'Top 3 productos',
+                          resumen.topProductos
+                              .take(3)
+                              .map(
+                                (ProductoVendidoIa producto) =>
+                                    '${producto.nombre} (${producto.cantidadVendida})',
+                              )
+                              .join('\n'),
+                        ),
+                      if (resumen.horasPico.isNotEmpty)
+                        _dato(
+                          'Horas pico',
+                          resumen.horasPico
+                              .take(3)
+                              .map(
+                                (HoraPicoIa hora) =>
+                                    '${hora.hora.toString().padLeft(2, '0')}:00 '
+                                    '(${hora.cantidadPedidos})',
+                              )
+                              .join(' · '),
+                        ),
                     ],
                   ),
           ),
@@ -161,49 +200,73 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
             children: <Widget>[
               SizedBox(
                 height: widget.compacto ? 220 : 320,
-                child: ListView.builder(
-                  controller: _scroll,
-                  itemCount: _mensajes.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    final m = _mensajes[index];
-                    final esUsuario = m.rol == 'usuario';
-                    return Align(
-                      alignment: esUsuario
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 4),
-                        padding: const EdgeInsets.all(10),
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        decoration: BoxDecoration(
-                          color: esUsuario
-                              ? TemaCafeteria.naranja.withValues(alpha: 0.12)
-                              : TemaCafeteria.fondo,
-                          borderRadius: BorderRadius.circular(
-                            TemaCafeteria.radioPequeno,
-                          ),
-                          border: Border.all(color: TemaCafeteria.borde),
-                        ),
+                child: _mensajes.isEmpty
+                    ? Center(
                         child: Text(
-                          m.contenido,
+                          'Aún no has preguntado nada al asistente.',
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
-                            fontSize: TemaCafeteria.textoAyuda,
+                            color: TemaCafeteria.textoSuave,
+                            fontSize: TemaCafeteria.textoEtiqueta,
                           ),
                         ),
+                      )
+                    : ListView.builder(
+                        controller: _scroll,
+                        itemCount: _mensajes.length,
+                        itemBuilder: (BuildContext context, int index) {
+                          final m = _mensajes[index];
+                          final esUsuario = m.rol == 'usuario';
+                          return Align(
+                            alignment: esUsuario
+                                ? Alignment.centerRight
+                                : Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.all(10),
+                              constraints: const BoxConstraints(maxWidth: 520),
+                              decoration: BoxDecoration(
+                                color: esUsuario
+                                    ? TemaCafeteria.naranja.withValues(
+                                        alpha: 0.12,
+                                      )
+                                    : TemaCafeteria.fondo,
+                                borderRadius: BorderRadius.circular(
+                                  TemaCafeteria.radioPequeno,
+                                ),
+                                border: Border.all(color: TemaCafeteria.borde),
+                              ),
+                              child: Text(
+                                m.contenido,
+                                style: const TextStyle(
+                                  fontSize: TemaCafeteria.textoAyuda,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
               ),
               if (_errorChat != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _errorChat!,
-                    style: const TextStyle(
-                      color: TemaCafeteria.error,
-                      fontSize: TemaCafeteria.textoEtiqueta,
-                    ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          _errorChat!,
+                          style: const TextStyle(
+                            color: TemaCafeteria.error,
+                            fontSize: TemaCafeteria.textoEtiqueta,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _enviando ? null : _enviar,
+                        child: const Text('Reintentar'),
+                      ),
+                    ],
                   ),
                 ),
               const SizedBox(height: 8),
@@ -214,8 +277,10 @@ class _AsistenteIaAdminState extends State<AsistenteIaAdmin> {
                       controller: _controlador,
                       minLines: 1,
                       maxLines: 3,
+                      maxLength: 1200,
                       decoration: const InputDecoration(
                         hintText: 'Escribe tu pregunta...',
+                        counterText: '',
                       ),
                       onSubmitted: (_) => _enviar(),
                     ),

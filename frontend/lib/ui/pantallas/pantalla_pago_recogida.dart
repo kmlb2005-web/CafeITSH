@@ -36,7 +36,16 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
   late DateTime _seleccionada;
   bool _procesando = false;
   String? _error;
+
+  /// true solo cuando `_error` viene de la red o del servidor (se puede
+  /// reintentar); los errores de validación nunca ofrecen "Reintentar" para
+  /// no crear ni cobrar un pedido que el usuario no pidió.
+  bool _errorReintentable = false;
   Pedido? _pedidoCreado;
+
+  /// Sin sugerencias el horario de servicio de hoy ya terminó: no se puede
+  /// crear ni pagar un pedido.
+  bool get _horarioCerrado => _sugerencias.isEmpty;
 
   @override
   void initState() {
@@ -81,12 +90,29 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
       ahora: widget.referencia,
     );
     if (problema != null) {
-      setState(() => _error = problema);
+      setState(() {
+        _error = problema;
+        _errorReintentable = false;
+      });
       return;
     }
     setState(() {
       _seleccionada = candidata;
+      // La hora cambió: el pedido creado con la selección anterior ya no aplica.
+      _pedidoCreado = null;
       _error = null;
+      _errorReintentable = false;
+    });
+  }
+
+  /// Cambio de hora desde los chips de sugerencia: descarta el pedido creado
+  /// con la selección anterior y limpia cualquier error previo.
+  void _elegirSugerencia(DateTime fecha) {
+    setState(() {
+      _seleccionada = fecha;
+      _pedidoCreado = null;
+      _error = null;
+      _errorReintentable = false;
     });
   }
 
@@ -96,16 +122,23 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
       ahora: widget.referencia,
     );
     if (problema != null) {
-      setState(() => _error = problema);
+      setState(() {
+        _error = problema;
+        _errorReintentable = false;
+      });
       return;
     }
     if (widget.carrito.estaVacio) {
-      setState(() => _error = 'Agrega productos antes de continuar.');
+      setState(() {
+        _error = 'Agrega productos antes de continuar.';
+        _errorReintentable = false;
+      });
       return;
     }
     setState(() {
       _procesando = true;
       _error = null;
+      _errorReintentable = false;
     });
     try {
       final pedidoCreado =
@@ -114,7 +147,9 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
             'fechaHoraEntrega': _seleccionada.toIso8601String(),
             'items': widget.carrito.toSolicitud(),
           });
-      _pedidoCreado = pedidoCreado;
+      // El botón pasa a indicar que se está registrando el pago, no que se
+      // esté creando otro pedido.
+      if (mounted) setState(() => _pedidoCreado = pedidoCreado);
       final pedido = await widget.repositorio.pagarSimulado(pedidoCreado.id);
       if (!mounted) return;
       _pedidoCreado = null;
@@ -122,20 +157,24 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
       widget.alPedidoCreado(pedido);
     } on ExcepcionApi catch (fallo) {
       if (!mounted) return;
-      setState(
-        () =>
-            _error = fallo.mensajeDeCampo('fechaHoraEntrega') ?? fallo.mensaje,
-      );
+      final validacion = fallo.mensajeDeCampo('fechaHoraEntrega');
+      setState(() {
+        _error = validacion ?? fallo.mensaje;
+        // Un rechazo del servidor sobre la fecha de entrega es una
+        // validación: reintentar no cambiaría el resultado.
+        _errorReintentable = validacion == null;
+      });
     } catch (fallo) {
       if (!mounted) return;
-      setState(
-        () => _error = mensajeDeError(
+      setState(() {
+        _error = mensajeDeError(
           fallo,
           _pedidoCreado == null
               ? 'No se pudo crear el pedido.'
               : 'No se pudo registrar el pago simulado.',
-        ),
-      );
+        );
+        _errorReintentable = true;
+      });
     } finally {
       if (mounted) setState(() => _procesando = false);
     }
@@ -183,11 +222,16 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            FilledButton(
-                              onPressed: _procesando ? null : _confirmar,
-                              child: const Text('Reintentar'),
-                            ),
+                            // Solo los fallos de red/servidor se pueden
+                            // reintentar: un error de validación no debe
+                            // crear ni cobrar un pedido por su cuenta.
+                            if (_errorReintentable) ...<Widget>[
+                              const SizedBox(width: 8),
+                              FilledButton(
+                                onPressed: _procesando ? null : _confirmar,
+                                child: const Text('Reintentar'),
+                              ),
+                            ],
                           ],
                         ),
                       ],
@@ -235,10 +279,14 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               ElevatedButton.icon(
-                onPressed: _procesando ? null : _confirmar,
+                onPressed: _procesando || _horarioCerrado ? null : _confirmar,
                 icon: const Icon(IconosCafeteria.listo),
                 label: _procesando
-                    ? const Text('Creando pedido...')
+                    ? Text(
+                        _pedidoCreado == null
+                            ? 'Creando pedido...'
+                            : 'Registrando pago...',
+                      )
                     : const Text('Pagar y confirmar'),
               ),
               const SizedBox(height: 6),
@@ -346,7 +394,10 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                       ),
                     ),
                     selected: fecha == _seleccionada,
-                    onSelected: (_) => setState(() => _seleccionada = fecha),
+                    // Mientras se procesa el pago no se puede cambiar la hora.
+                    onSelected: _procesando
+                        ? null
+                        : (_) => _elegirSugerencia(fecha),
                   ),
                 ),
                 ActionChip(
@@ -364,18 +415,47 @@ class _PantallaPagoRecogidaState extends State<PantallaPagoRecogida> {
                       ],
                     ),
                   ),
-                  onPressed: _elegirOtraHora,
+                  onPressed: _procesando ? null : _elegirOtraHora,
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            Text(
-              'Seleccionada: ${_hora(_seleccionada)}',
-              style: const TextStyle(
-                color: TemaCafeteria.azulMarino,
-                fontWeight: FontWeight.w700,
+            if (_horarioCerrado)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: TemaCafeteria.error.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(
+                    TemaCafeteria.radioControl,
+                  ),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(
+                      IconosCafeteria.error,
+                      size: 20,
+                      color: TemaCafeteria.error,
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'El horario de servicio de hoy ya terminó. '
+                        'Vuelve mañana a partir de las 08:00.',
+                        style: TextStyle(color: TemaCafeteria.error),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Text(
+                'Seleccionada: ${_hora(_seleccionada)}',
+                style: const TextStyle(
+                  color: TemaCafeteria.azulMarino,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
           ],
         ),
       ),

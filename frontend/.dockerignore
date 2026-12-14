@@ -1,0 +1,10 @@
+# Exclusiones de contexto de build (spec 021).
+build/
+.dart_tool/
+android/
+ios/
+linux/
+macos/
+windows/
+.git/
+*.md

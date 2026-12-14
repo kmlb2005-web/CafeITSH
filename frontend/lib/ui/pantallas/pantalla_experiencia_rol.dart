@@ -109,6 +109,7 @@ class _PantallaExperienciaRolState extends State<PantallaExperienciaRol> {
               'Cafetería ITSH · Vista de '
               '${ExperienciasPorRol.normalizar(widget.rol)}',
           ilustracion: _ilustracionDestino(),
+          redondearInferior: true,
           acciones: <Widget>[
             if (widget.alCerrarSesion != null)
               IconButton(

@@ -34,8 +34,23 @@ class RepositorioAutenticacion {
 
   Future<Usuario> iniciarSesion(String correo, String contrasena) async {
     final datos = await _login(correo, contrasena);
-    final usuario = Usuario.desdeJson(datos['usuario'] as Map<String, dynamic>);
-    Sesion.iniciar(token: datos['token'].toString(), usuario: usuario);
+    final token = datos['token'];
+    final datosUsuario = datos['usuario'];
+    // Se validan los tipos antes de usarlos: un token ausente no debe
+    // convertirse en la cadena "null" (sesión falsa) ni un usuario faltante
+    // debe provocar un error de casteo sin mensaje claro.
+    if (token is! String || token.isEmpty) {
+      throw const ExcepcionApi(
+        'El servidor no devolvió un token de sesión válido.',
+      );
+    }
+    if (datosUsuario is! Map<String, dynamic>) {
+      throw const ExcepcionApi(
+        'El servidor no devolvió los datos del usuario.',
+      );
+    }
+    final usuario = Usuario.desdeJson(datosUsuario);
+    Sesion.iniciar(token: token, usuario: usuario);
     return usuario;
   }
 

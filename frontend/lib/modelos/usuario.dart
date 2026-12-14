@@ -15,7 +15,7 @@ class Usuario {
 
   factory Usuario.desdeJson(Map<String, dynamic> datos) {
     return Usuario(
-      id: (datos['id'] as num).toInt(),
+      id: (datos['id'] as num?)?.toInt() ?? 0,
       nombre: datos['nombre']?.toString() ?? '',
       correo: datos['correo']?.toString() ?? '',
       rol: datos['rol']?.toString() ?? 'CLIENTE',

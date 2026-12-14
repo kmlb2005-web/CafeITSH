@@ -227,7 +227,7 @@ class _PantallaEstadoPedidoState extends State<PantallaEstadoPedido> {
                       ElevatedButton.icon(
                         onPressed: () => widget.alVerPedidoListo(_pedido),
                         icon: const Icon(IconosCafeteria.listo),
-                        label: const Text('Ver detalle'),
+                        label: const Text('Ver aviso de pedido listo'),
                       ),
                     ],
                     const SizedBox(height: 24),

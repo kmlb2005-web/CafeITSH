@@ -133,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Café americano'), findsNWidgets(2));
-    expect(find.text('1×'), findsOneWidget);
+    expect(find.text('1 ×'), findsOneWidget);
   });
 
   testWidgets('Cobrar agrupa pendientes y pagados con sus acciones', (

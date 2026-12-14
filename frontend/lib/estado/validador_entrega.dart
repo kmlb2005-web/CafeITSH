@@ -1,23 +1,16 @@
+import '../modelos/formato.dart';
+
 class ValidadorEntrega {
   static const int aperturaHora = 8;
   static const int cierreHora = 20;
   static const int anticipacionMinutos = 10;
   static const int margenCierreMinutos = 15;
 
-  static DateTime ahoraEnMexico({DateTime? referencia}) {
-    final fecha = (referencia ?? DateTime.now()).toUtc().add(
-      const Duration(hours: -6),
-    );
-    return DateTime(
-      fecha.year,
-      fecha.month,
-      fecha.day,
-      fecha.hour,
-      fecha.minute,
-      fecha.second,
-      fecha.millisecond,
-    );
-  }
+  /// Hora local de México (UTC-6) de la referencia indicada. Se delega en
+  /// [Formato.ahoraEnMexico] para que exista una sola implementación en el
+  /// proyecto.
+  static DateTime ahoraEnMexico({DateTime? referencia}) =>
+      Formato.ahoraEnMexico(referencia: referencia);
 
   static DateTime horaMinima({DateTime? ahora}) {
     final fecha = ahoraEnMexico(referencia: ahora);
@@ -38,8 +31,12 @@ class ValidadorEntrega {
 
   static String? validar(DateTime entrega, {DateTime? ahora}) {
     final fecha = ahoraEnMexico(referencia: ahora);
-    final minimo = horaMinima(ahora: fecha);
-    final maximo = horaMaxima(ahora: fecha);
+    // `horaMinima` y `horaMaxima` aplican la conversión de zona horaria por
+    // su cuenta: se les pasa la referencia cruda para no convertirla dos veces
+    // (con una doble conversión la ventana de entrega sale mal en husos
+    // distintos de UTC-6).
+    final minimo = horaMinima(ahora: ahora);
+    final maximo = horaMaxima(ahora: ahora);
     if (DateTime(
           entrega.year,
           entrega.month,

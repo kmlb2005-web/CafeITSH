@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Pruebas de integración del módulo de menú (Sprint 1): endpoints públicos
  * del menú y endpoints de administración de categorías y productos.
- * Corren contra MySQL real.
+ * Corren contra PostgreSQL real.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

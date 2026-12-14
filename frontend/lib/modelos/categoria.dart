@@ -6,7 +6,7 @@ class Categoria {
 
   factory Categoria.desdeJson(Map<String, dynamic> datos) {
     return Categoria(
-      id: (datos['id'] as num).toInt(),
+      id: (datos['id'] as num?)?.toInt() ?? 0,
       nombre: datos['nombre']?.toString() ?? '',
     );
   }

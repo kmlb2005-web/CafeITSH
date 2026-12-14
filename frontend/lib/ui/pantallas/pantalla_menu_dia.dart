@@ -24,7 +24,18 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
   MenuDelDia? _menu;
   List<Producto> _catalogo = const <Producto>[];
   bool _cargando = true;
-  String? _error;
+
+  /// Solo fallos de carga (GET); se pintan en `PanelEstado` con reintentar.
+  /// Las validaciones y los errores de escritura van a `_mostrarAviso` para
+  /// que no sustituyan el contenido ya cargado.
+  String? _errorCarga;
+
+  /// Muestra un aviso sin sustituir el contenido de la pantalla.
+  void _mostrarAviso(String mensaje) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
+  }
 
   @override
   void initState() {
@@ -40,18 +51,15 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
   }
 
   Future<void> _cargar() async {
-    setState(() {
-      _cargando = true;
-      _error = null;
-    });
     final fecha = _fecha.text.trim();
     if (!_fechaValida(fecha)) {
-      setState(() {
-        _error = 'Escribe una fecha válida AAAA-MM-DD.';
-        _cargando = false;
-      });
+      _mostrarAviso('Escribe una fecha válida AAAA-MM-DD.');
       return;
     }
+    setState(() {
+      _cargando = true;
+      _errorCarga = null;
+    });
     try {
       final resultados = await Future.wait<dynamic>(<Future<dynamic>>[
         widget.repositorio.menuDelDia(fecha),
@@ -78,7 +86,10 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     } catch (fallo) {
       if (!mounted) return;
       setState(() {
-        _error = mensajeDeError(fallo, 'No se pudo cargar el menú del día.');
+        _errorCarga = mensajeDeError(
+          fallo,
+          'No se pudo cargar el menú del día.',
+        );
         _cargando = false;
       });
     }
@@ -97,7 +108,7 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
         publicado: menu.publicado,
         productos: productos,
       );
-      _error = null;
+      _errorCarga = null;
       _cargando = false;
     });
   }
@@ -105,21 +116,19 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
   Future<void> _crear() async {
     final fecha = _fecha.text.trim();
     if (!_fechaValida(fecha)) {
-      setState(() => _error = 'Escribe una fecha válida AAAA-MM-DD.');
+      _mostrarAviso('Escribe una fecha válida AAAA-MM-DD.');
       return;
     }
     setState(() {
       _cargando = true;
-      _error = null;
+      _errorCarga = null;
     });
     try {
       await _asignarMenu(await widget.repositorio.crearMenu(fecha));
     } catch (fallo) {
       if (!mounted) return;
-      setState(() {
-        _error = mensajeDeError(fallo, 'No se pudo crear el menú.');
-        _cargando = false;
-      });
+      setState(() => _cargando = false);
+      _mostrarAviso(mensajeDeError(fallo, 'No se pudo crear el menú.'));
     }
   }
 
@@ -128,16 +137,14 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     if (menu == null) return;
     setState(() {
       _cargando = true;
-      _error = null;
+      _errorCarga = null;
     });
     try {
       await _asignarMenu(await widget.repositorio.publicarMenu(menu.id));
     } catch (fallo) {
       if (!mounted) return;
-      setState(() {
-        _error = mensajeDeError(fallo, 'No se pudo publicar el menú.');
-        _cargando = false;
-      });
+      setState(() => _cargando = false);
+      _mostrarAviso(mensajeDeError(fallo, 'No se pudo publicar el menú.'));
     }
   }
 
@@ -154,8 +161,8 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
         )
         .toList();
     if (disponibles.isEmpty) {
-      setState(
-        () => _error = _catalogo.any((Producto producto) => producto.activo)
+      _mostrarAviso(
+        _catalogo.any((Producto producto) => producto.activo)
             ? 'Todos los productos ya están en el menú.'
             : 'No hay productos activos disponibles para agregar.',
       );
@@ -163,6 +170,7 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     }
     Producto? seleccionado = disponibles.first;
     String precioTexto = '';
+    String? errorPrecio;
     bool especial = false;
     bool disponible = true;
     final resultado = await showDialog<bool>(
@@ -196,8 +204,16 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
                         },
                       ),
                       TextField(
-                        onChanged: (String valor) => precioTexto = valor,
-                        decoration: const InputDecoration(labelText: 'Precio'),
+                        onChanged: (String valor) {
+                          precioTexto = valor;
+                          if (errorPrecio != null) {
+                            actualizar(() => errorPrecio = null);
+                          }
+                        },
+                        decoration: InputDecoration(
+                          labelText: 'Precio',
+                          errorText: errorPrecio,
+                        ),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
@@ -223,7 +239,15 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
                     child: const Text('Cancelar'),
                   ),
                   FilledButton(
-                    onPressed: () => Navigator.of(contexto).pop(true),
+                    onPressed: () {
+                      if (!_precioValido(precioTexto)) {
+                        actualizar(
+                          () => errorPrecio = 'Escribe un precio válido con hasta dos decimales.',
+                        );
+                        return;
+                      }
+                      Navigator.of(contexto).pop(true);
+                    },
                     child: const Text('Agregar'),
                   ),
                 ],
@@ -233,13 +257,13 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     );
     if (resultado != true || seleccionado == null) return;
     final valor = double.tryParse(precioTexto.trim());
-    if (valor == null || valor < 0) {
-      setState(() => _error = 'Escribe un precio válido.');
+    if (valor == null || valor < 0 || !_precioValido(precioTexto)) {
+      _mostrarAviso('Escribe un precio válido con hasta dos decimales.');
       return;
     }
     setState(() {
       _cargando = true;
-      _error = null;
+      _errorCarga = null;
     });
     try {
       final productoId = seleccionado!.id;
@@ -252,10 +276,8 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
       await _asignarMenu(menu);
     } catch (fallo) {
       if (!mounted) return;
-      setState(() {
-        _error = mensajeDeError(fallo, 'No se pudo agregar el producto.');
-        _cargando = false;
-      });
+      setState(() => _cargando = false);
+      _mostrarAviso(mensajeDeError(fallo, 'No se pudo agregar el producto.'));
     }
   }
 
@@ -263,6 +285,7 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     final menu = _menu;
     if (menu == null) return;
     String precioTexto = producto.precio.toString();
+    String? errorPrecio;
     bool especial = producto.especial;
     bool disponible = producto.disponible;
     final resultado = await showDialog<bool>(
@@ -278,8 +301,16 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
                     children: <Widget>[
                       TextFormField(
                         initialValue: precioTexto,
-                        onChanged: (String valor) => precioTexto = valor,
-                        decoration: const InputDecoration(labelText: 'Precio'),
+                        onChanged: (String valor) {
+                          precioTexto = valor;
+                          if (errorPrecio != null) {
+                            actualizar(() => errorPrecio = null);
+                          }
+                        },
+                        decoration: InputDecoration(
+                          labelText: 'Precio',
+                          errorText: errorPrecio,
+                        ),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
@@ -305,7 +336,15 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
                     child: const Text('Cancelar'),
                   ),
                   FilledButton(
-                    onPressed: () => Navigator.of(contexto).pop(true),
+                    onPressed: () {
+                      if (!_precioValido(precioTexto)) {
+                        actualizar(
+                          () => errorPrecio = 'Escribe un precio válido con hasta dos decimales.',
+                        );
+                        return;
+                      }
+                      Navigator.of(contexto).pop(true);
+                    },
                     child: const Text('Guardar'),
                   ),
                 ],
@@ -315,13 +354,13 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     );
     if (resultado != true) return;
     final valor = double.tryParse(precioTexto.trim());
-    if (valor == null || valor < 0) {
-      setState(() => _error = 'Escribe un precio válido.');
+    if (valor == null || valor < 0 || !_precioValido(precioTexto)) {
+      _mostrarAviso('Escribe un precio válido con hasta dos decimales.');
       return;
     }
     setState(() {
       _cargando = true;
-      _error = null;
+      _errorCarga = null;
     });
     try {
       await widget.repositorio.actualizarProductoMenu(
@@ -336,11 +375,21 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
       await _asignarMenu(menu);
     } catch (fallo) {
       if (!mounted) return;
-      setState(() {
-        _error = mensajeDeError(fallo, 'No se pudo actualizar el producto.');
-        _cargando = false;
-      });
+      setState(() => _cargando = false);
+      _mostrarAviso(
+        mensajeDeError(fallo, 'No se pudo actualizar el producto.'),
+      );
     }
+  }
+
+  /// Valida el precio con la misma regla que los formularios del módulo:
+  /// número no negativo con hasta dos decimales.
+  bool _precioValido(String texto) {
+    final limpio = texto.trim();
+    final valor = double.tryParse(limpio);
+    return valor != null &&
+        valor >= 0 &&
+        RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(limpio);
   }
 
   @override
@@ -348,110 +397,146 @@ class _PantallaMenuDiaState extends State<PantallaMenuDia> {
     final menu = _menu;
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      body: RefreshIndicator(
-        onRefresh: _cargar,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: <Widget>[
-            const EncabezadoPantalla(
-              titulo: 'Menú del día',
-              subtitulo: 'Publica y ajusta el menú de hoy',
-              ilustracion: ModuloIlustracion.menuDia,
-              padding: EdgeInsets.only(bottom: 8),
-            ),
-            TextField(
-              controller: _fecha,
-              decoration: const InputDecoration(
-                labelText: 'Fecha',
-                hintText: 'AAAA-MM-DD',
-              ),
-              keyboardType: TextInputType.datetime,
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              children: <Widget>[
-                FilledButton.icon(
-                  onPressed: _cargando ? null : _cargar,
-                  icon: const Icon(IconosCafeteria.buscar),
-                  label: const Text('Consultar'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: menu == null && !_cargando ? _crear : null,
-                  icon: const Icon(IconosCafeteria.agregar),
-                  label: const Text('Crear menú'),
-                ),
-                FilledButton.icon(
-                  onPressed: menu != null && !menu.publicado && !_cargando
-                      ? _publicar
-                      : null,
-                  icon: const Icon(IconosCafeteria.listo),
-                  label: const Text('Publicar'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            PanelEstado(
-              cargando: _cargando,
-              error: _error,
-              mensajeVacio: menu == null
-                  ? 'No hay menú para la fecha seleccionada.'
-                  : '',
-              alReintentar: _error == null ? null : _cargar,
-              child: menu == null
-                  ? const SizedBox.shrink()
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Text(
-                              'Menú ${menu.fecha} · '
-                              '${menu.publicado ? 'Publicado' : 'Sin publicar'}',
-                              style: const TextStyle(
-                                color: TemaCafeteria.azulMarino,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: FilledButton.icon(
-                            onPressed: _cargando ? null : _agregar,
-                            icon: const Icon(IconosCafeteria.agregar),
-                            label: const Text('Agregar producto'),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ...menu.productos.map(
-                          (Producto producto) => Card(
-                            child: ListTile(
-                              leading: const Icon(IconosCafeteria.producto),
-                              title: Text(
-                                '${producto.nombre}${producto.especial ? ' · Especial' : ''}',
-                              ),
-                              subtitle: Text(
-                                '${Formato.dinero(producto.precio)} · '
-                                '${producto.disponible ? 'Disponible' : 'No disponible'}',
-                              ),
-                              trailing: IconButton(
-                                icon: const Icon(Icons.edit_outlined),
-                                tooltip: 'Editar producto del menú',
-                                onPressed: _cargando
-                                    ? null
-                                    : () => _editar(producto),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+      body: Column(
+        children: <Widget>[
+          const EncabezadoPantalla(
+            titulo: 'Menú del día',
+            subtitulo: 'Publica y ajusta el menú de hoy',
+            ilustracion: ModuloIlustracion.menuDia,
+            redondearInferior: true,
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _cargar,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: <Widget>[
+                  TextField(
+                    controller: _fecha,
+                    decoration: const InputDecoration(
+                      labelText: 'Fecha',
+                      hintText: 'AAAA-MM-DD',
                     ),
+                    keyboardType: TextInputType.datetime,
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    children: <Widget>[
+                      FilledButton.icon(
+                        onPressed: _cargando ? null : _cargar,
+                        icon: const Icon(IconosCafeteria.buscar),
+                        label: const Text('Consultar'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: menu == null && !_cargando ? _crear : null,
+                        icon: const Icon(IconosCafeteria.agregar),
+                        label: const Text('Crear menú'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: menu != null && !menu.publicado && !_cargando
+                            ? _publicar
+                            : null,
+                        icon: const Icon(IconosCafeteria.listo),
+                        label: const Text('Publicar'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  PanelEstado(
+                    cargando: _cargando,
+                    error: _errorCarga,
+                    mensajeVacio: menu == null
+                        ? 'No hay menú para la fecha seleccionada.'
+                        : '',
+                    alReintentar: _errorCarga == null ? null : _cargar,
+                    child: menu == null
+                        ? const SizedBox.shrink()
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Card(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Text(
+                                    'Menú ${menu.fecha} · '
+                                    '${menu.publicado ? 'Publicado' : 'Sin publicar'}',
+                                    style: const TextStyle(
+                                      color: TemaCafeteria.azulMarino,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: FilledButton.icon(
+                                  onPressed: _cargando ? null : _agregar,
+                                  icon: const Icon(IconosCafeteria.agregar),
+                                  label: const Text('Agregar producto'),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              // Cuadrícula responsiva, igual que en el resto del
+                              // módulo de administración (1, 2 o 3 columnas).
+                              LayoutBuilder(
+                                builder: (BuildContext context, BoxConstraints limites) {
+                                  final columnas = limites.maxWidth >= 1100
+                                      ? 3
+                                      : limites.maxWidth >= 700
+                                      ? 2
+                                      : 1;
+                                  final anchoDisponible =
+                                      limites.maxWidth - 12 * (columnas - 1);
+                                  final anchoTarjeta =
+                                      columnas == 1 || anchoDisponible <= 0
+                                      ? limites.maxWidth
+                                      : anchoDisponible / columnas;
+                                  return Wrap(
+                                    spacing: 12,
+                                    runSpacing: 12,
+                                    children: menu.productos
+                                        .map(
+                                          (Producto producto) => SizedBox(
+                                            width: anchoTarjeta,
+                                            child: Card(
+                                              child: ListTile(
+                                                leading: const Icon(
+                                                  IconosCafeteria.producto,
+                                                ),
+                                                title: Text(
+                                                  '${producto.nombre}${producto.especial ? ' · Especial' : ''}',
+                                                ),
+                                                subtitle: Text(
+                                                  '${Formato.dinero(producto.precio)} · '
+                                                  '${producto.disponible ? 'Disponible' : 'No disponible'}',
+                                                ),
+                                                trailing: IconButton(
+                                                  icon: const Icon(
+                                                    Icons.edit_outlined,
+                                                  ),
+                                                  tooltip: 'Editar producto del menú',
+                                                  onPressed: _cargando
+                                                      ? null
+                                                      : () => _editar(producto),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

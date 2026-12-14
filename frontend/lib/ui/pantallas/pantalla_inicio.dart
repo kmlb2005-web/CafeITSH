@@ -42,9 +42,19 @@ class _PantallaInicioState extends State<PantallaInicio> {
   int? _categoriaSeleccionada;
   bool _cargando = true;
   bool _cargaInicial = true;
+
+  /// true mientras se recarga la lista de productos (búsqueda o categoría):
+  /// el indicador va dentro de la zona de resultados sin sustituir el
+  /// contenido.
+  bool _cargandoProductos = false;
   int _secuencia = 0;
   Timer? _temporizadorBusqueda;
   String? _error;
+
+  /// true cuando hay una búsqueda o categoría en curso: el mensaje de estado
+  /// vacío se adapta al filtro aplicado.
+  bool get _hayFiltro =>
+      _busqueda.text.trim().isNotEmpty || _categoriaSeleccionada != null;
 
   @override
   void dispose() {
@@ -82,6 +92,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
         _menu = resultados[2] as MenuDelDia?;
         _cargando = false;
         _cargaInicial = false;
+        _cargandoProductos = false;
       });
     } on ExcepcionApi catch (fallo) {
       if (!mounted || token != _secuencia) return;
@@ -89,6 +100,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
         _error = fallo.mensaje;
         _cargando = false;
         _cargaInicial = false;
+        _cargandoProductos = false;
       });
     } catch (fallo) {
       if (!mounted || token != _secuencia) return;
@@ -96,6 +108,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
         _error = mensajeDeError(fallo, 'No se pudo cargar el menú.');
         _cargando = false;
         _cargaInicial = false;
+        _cargandoProductos = false;
       });
     }
   }
@@ -105,6 +118,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
   /// tres peticiones completas de `_cargar` por cada tecla.
   Future<void> _cargarProductos() async {
     final int token = ++_secuencia;
+    setState(() => _cargandoProductos = true);
     try {
       final productos = await widget.repositorio.listarProductos(
         _categoriaSeleccionada,
@@ -113,19 +127,25 @@ class _PantallaInicioState extends State<PantallaInicio> {
       if (!mounted || token != _secuencia) return;
       setState(() {
         _productos = productos;
+        // En éxito se limpia el error: un fallo transitorio de la búsqueda
+        // no debe dejar la pantalla en la tarjeta de error.
+        _error = null;
         _cargando = false;
+        _cargandoProductos = false;
       });
     } on ExcepcionApi catch (fallo) {
       if (!mounted || token != _secuencia) return;
       setState(() {
         _error = fallo.mensaje;
         _cargando = false;
+        _cargandoProductos = false;
       });
     } catch (fallo) {
       if (!mounted || token != _secuencia) return;
       setState(() {
         _error = mensajeDeError(fallo, 'No se pudo cargar el menú.');
         _cargando = false;
+        _cargandoProductos = false;
       });
     }
   }
@@ -155,7 +175,9 @@ class _PantallaInicioState extends State<PantallaInicio> {
     return Text(
       texto,
       style: TextStyle(
-        fontSize: ancho < 400 ? 17 : 18,
+        fontSize: ancho < 400
+            ? TemaCafeteria.textoTitulo
+            : TemaCafeteria.textoTituloMediano,
         fontWeight: FontWeight.w800,
         color: TemaCafeteria.azulMarino,
       ),
@@ -227,7 +249,9 @@ class _PantallaInicioState extends State<PantallaInicio> {
                                         'Pide antes del receso y recoge sin hacer fila.',
                                         style: TextStyle(
                                           color: TemaCafeteria.blanco,
-                                          fontSize: ancho < 400 ? 15 : 17,
+                                          fontSize: ancho < 400
+                                              ? TemaCafeteria.textoBoton
+                                              : TemaCafeteria.textoTitulo,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -279,6 +303,32 @@ class _PantallaInicioState extends State<PantallaInicio> {
                                 ],
                               ),
                               const SizedBox(height: 24),
+                              // Indicador inline de la búsqueda/categoría:
+                              // acompaña a los resultados sin sustituirlos.
+                              if (_cargandoProductos) ...<Widget>[
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: TemaCafeteria.naranja,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Actualizando productos...',
+                                      style: TextStyle(
+                                        color: TemaCafeteria.textoSuave,
+                                        fontSize: TemaCafeteria.textoAyuda,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                              ],
                               if (_productos.isNotEmpty) ...<Widget>[
                                 _tituloSeccion('Productos', ancho),
                                 const SizedBox(height: 10),
@@ -314,6 +364,26 @@ class _PantallaInicioState extends State<PantallaInicio> {
                                       },
                                     );
                                   },
+                                ),
+                              ] else if (!_cargandoProductos) ...<Widget>[
+                                // Estado vacío dentro del ListView: la
+                                // búsqueda, los chips y el menú siguen a la
+                                // vista.
+                                _tituloSeccion('Productos', ancho),
+                                const SizedBox(height: 10),
+                                Card(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Text(
+                                      _hayFiltro
+                                          ? 'No se encontraron productos con este filtro.'
+                                          : 'Aún no hay productos disponibles en el menú.',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: TemaCafeteria.textoSuave,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ],
                               const SizedBox(height: 8),

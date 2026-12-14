@@ -60,12 +60,19 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
             """)
     Optional<Pedido> buscarPorIdConDetalleIncluyendoArchivado(@Param("id") Long id);
 
+    // Tablero de cocina (spec 009): pedidos PAGADO por preparar, EN_PREPARACION
+    // en curso y LISTO esperando entrega, para que los botones de transición
+    // ("Terminado" y "Marcar entregado") sean alcanzables según el estado.
     @Query("""
             SELECT DISTINCT p FROM Pedido p
             JOIN FETCH p.usuario
             LEFT JOIN FETCH p.items i
             LEFT JOIN FETCH i.producto
-            WHERE p.estado = com.cafeitsh.backend.entity.EstadoPedido.PAGADO
+            WHERE p.estado IN (
+                com.cafeitsh.backend.entity.EstadoPedido.PAGADO,
+                com.cafeitsh.backend.entity.EstadoPedido.EN_PREPARACION,
+                com.cafeitsh.backend.entity.EstadoPedido.LISTO
+            )
               AND p.archivado = false
             ORDER BY p.fechaHoraEntrega ASC, p.id ASC
             """)

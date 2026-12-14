@@ -13,6 +13,7 @@ import 'package:cafeitsh_app/ui/pantallas/pantalla_avisos.dart';
 import 'package:cafeitsh_app/ui/pantallas/pantalla_caja.dart';
 import 'package:cafeitsh_app/ui/tema.dart';
 import 'package:cafeitsh_app/ui/widgets/encabezado_pantalla.dart';
+import 'package:cafeitsh_app/ui/widgets/pestanas_pastilla.dart';
 
 Widget _contenedor(Widget hijo) =>
     MaterialApp(theme: TemaCafeteria.tema(), home: hijo);
@@ -151,10 +152,11 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(EncabezadoPantalla),
-        matching: find.byType(TabBar),
+        matching: find.byType(PestanasPastilla),
       ),
       findsOneWidget,
     );
+    expect(find.byType(TabBar), findsNothing);
     expect(find.text('Capturar'), findsOneWidget);
     expect(find.text('Cobrar'), findsOneWidget);
     expect(find.text('Corte'), findsOneWidget);

@@ -37,4 +37,6 @@ class IconosCafeteria {
   static const IconData usuarios = Icons.group_outlined;
   static const IconData cerrar = Icons.close_rounded;
   static const IconData informacion = Icons.info_outline;
+  static const IconData categoria = Icons.category_outlined;
+  static const IconData asistenteIa = Icons.auto_awesome_outlined;
 }

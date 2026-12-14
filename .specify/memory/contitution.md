@@ -64,14 +64,14 @@ La arquitectura inicial del proyecto estará basada en:
 | Gestor de dependencias | Maven |
 | Frontend | Flutter |
 | Lenguaje frontend | Dart |
-| Base de datos | MySQL 8 |
+| Base de datos | PostgreSQL 17 |
 | Contenedores | Docker y Docker Compose |
 
 ### Principios arquitectónicos
 
 - Flutter será responsable de la interfaz de usuario.
 - Spring Boot será responsable de la lógica de negocio y de proporcionar la API.
-- MySQL será responsable de la persistencia de información.
+- PostgreSQL será responsable de la persistencia de información.
 - La comunicación entre frontend y backend se realizará mediante una API REST.
 - La lógica de negocio debe permanecer en el backend.
 - Las responsabilidades deben estar separadas y organizadas por módulos.
@@ -117,7 +117,8 @@ No inventar reglas de negocio ni permitir transiciones de estados que no estén 
 
 ## VI. Base de datos y persistencia
 
-La base de datos oficial del entorno local es MySQL 8.
+La base de datos oficial del entorno local es PostgreSQL 17 (antes MySQL 8;
+migración autorizada y documentada en `specs/020-migracion-postgresql/spec.md`, 10/12/2026).
 
 Reglas:
 

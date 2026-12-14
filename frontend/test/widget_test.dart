@@ -132,7 +132,7 @@ void main() {
     expect(find.text('Latte'), findsWidgets);
     expect(find.text('Todo'), findsOneWidget);
     expect(find.text('Bebidas'), findsWidgets);
-    expect(find.text('Búsqueda por texto no disponible'), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('Carrito muestra subtotal y total sin IVA', (

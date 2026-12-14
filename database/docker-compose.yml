@@ -1,14 +1,84 @@
 services:
-  mysql:
-    image: mysql:8.0
-    container_name: cafeitsh-mysql
+  postgres:
+    image: postgres:17
+    container_name: cafeitsh-postgres
     restart: unless-stopped
     ports:
-      - "3307:3306"
-    env_file:
-      - .env
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: cafeitsh_db
+      POSTGRES_USER: cafe_admin
+      # La contraseña se toma de .env (DB_PASSWORD), la misma que usa el backend.
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql/data
+
+  # Servicio anterior (MySQL 8). Se conserva comentado y el volumen mysql_data
+  # se mantiene declarado como respaldo de los datos previos a la migración
+  # (specs/020-migracion-postgresql). No borrar el volumen sin autorización.
+  # mysql:
+  #   image: mysql:8.0
+  #   container_name: cafeitsh-mysql
+  #   restart: unless-stopped
+  #   ports:
+  #     - "3307:3306"
+  #   env_file:
+  #     - .env
+  #   volumes:
+  #     - mysql_data:/var/lib/mysql
+
+  # --- Servicios de la aplicación (spec 021) ---
+  # Se agregan al mismo proyecto de Compose para compartir la red con
+  # postgres y conservar el volumen postgres_data (datos de la spec 020).
+  backend:
+    build: ../backend
+    container_name: cafeitsh-backend
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      # Sobreescribe la URL en localhost del application.yaml: dentro de la
+      # red de Compose la BD se resuelve por el nombre del servicio.
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cafeitsh_db
+      # DB_PASSWORD se interpola desde database/.env (sin citar su contenido).
+      DB_PASSWORD: ${DB_PASSWORD}
+      # Obligatoria: sin ella el contenedor no arranca (mensaje claro de Compose).
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET debe definirse en la shell antes de docker compose}
+      # Creación del primer administrador si la tabla está vacía (opcionales).
+      ADMIN_CORREO: ${ADMIN_CORREO:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      # Imágenes de productos (spec 013): persisten fuera del contenedor.
+      - ../backend/imagenes:/app/imagenes
+    depends_on:
+      - postgres
+
+  frontend-cliente:
+    build:
+      context: ../frontend
+      args:
+        MODO_APP: cliente
+    container_name: cafeitsh-frontend-cliente
+    restart: unless-stopped
+    ports:
+      # 3000 en lugar de 8080: ese puerto lo usa Oracle TNS Listener (tnslsnr)
+      # en la máquina de desarrollo. 3000 ya está en la lista de CORS.
+      - "3000:80"
+    depends_on:
+      - backend
+
+  frontend-panel:
+    build:
+      context: ../frontend
+      args:
+        MODO_APP: panel
+    container_name: cafeitsh-frontend-panel
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
 
 volumes:
+  postgres_data:
   mysql_data:

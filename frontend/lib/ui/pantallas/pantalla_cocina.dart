@@ -28,9 +28,17 @@ class PantallaCocina extends StatefulWidget {
 
 class _PantallaCocinaState extends State<PantallaCocina> {
   Timer? _temporizador;
-  DateTime _actualizado = DateTime.now();
+  DateTime _actualizado = Formato.ahoraEnMexico();
   List<Pedido> _pedidos = const <Pedido>[];
   bool _cargando = true;
+
+  /// Token de secuencia: evita que una recarga vieja (el sondeo de 30 s)
+  /// publique una lista anterior a la de una acción (hallazgo 4).
+  int _secuencia = 0;
+
+  /// Pedido cuya transición está en curso: mantiene deshabilitados los
+  /// botones mientras responde el backend (hallazgo 1).
+  int? _idPedidoEnAccion;
   String? _error;
 
   @override
@@ -50,13 +58,14 @@ class _PantallaCocinaState extends State<PantallaCocina> {
   }
 
   Future<void> _cargar() async {
+    final int token = ++_secuencia;
     setState(() {
       _cargando = true;
       _error = null;
     });
     try {
       final pedidos = await widget.repositorio.listarPedidos();
-      if (!mounted) return;
+      if (!mounted || token != _secuencia) return;
       setState(() {
         _pedidos =
             pedidos
@@ -74,23 +83,31 @@ class _PantallaCocinaState extends State<PantallaCocina> {
                           b.fechaHoraEntrega ?? b.creadoEn ?? DateTime.now(),
                         ),
               );
-        _actualizado = DateTime.now();
+        _actualizado = Formato.ahoraEnMexico();
         _cargando = false;
       });
     } catch (fallo) {
-      if (!mounted) return;
+      if (!mounted || token != _secuencia) return;
+      final String mensaje = mensajeDeError(
+        fallo,
+        'Sin conexión con el servicio de cocina.',
+      );
       setState(() {
-        _error = mensajeDeError(
-          fallo,
-          'Sin conexión con el servicio de cocina.',
-        );
+        // Sin datos que mostrar se conserva el panel de reintento; con la
+        // última lista en pantalla no se sustituye el tablero (hallazgo 20).
+        _error = _pedidos.isEmpty ? mensaje : null;
         _cargando = false;
       });
     }
   }
 
   Future<void> _accion(Pedido pedido, String accion) async {
-    setState(() => _cargando = true);
+    // Cierre contra un segundo toque llegado antes de repintar los botones.
+    if (_idPedidoEnAccion != null) return;
+    setState(() {
+      _cargando = true;
+      _idPedidoEnAccion = pedido.id;
+    });
     try {
       switch (accion) {
         case 'preparacion':
@@ -106,17 +123,23 @@ class _PantallaCocinaState extends State<PantallaCocina> {
       await _cargar();
     } catch (fallo) {
       if (!mounted) return;
-      setState(() {
-        _error = mensajeDeError(fallo, 'No se pudo actualizar el pedido.');
-        _cargando = false;
-      });
+      final String mensaje = mensajeDeError(
+        fallo,
+        'No se pudo actualizar el pedido.',
+      );
+      setState(() => _cargando = false);
+      // El error de la transición no sustituye el tablero (hallazgo 20).
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(mensaje)));
+    } finally {
+      if (mounted) setState(() => _idPedidoEnAccion = null);
     }
   }
 
   String _tiempo(Pedido pedido) {
     final referencia = pedido.fechaHoraEntrega ?? pedido.creadoEn;
     if (referencia == null) return 'Sin hora de recogida';
-    final minutos = DateTime.now().difference(referencia).inMinutes;
+    final minutos = Formato.ahoraEnMexico().difference(referencia).inMinutes;
     if (minutos >= 0) {
       return 'Recogida hace $minutos min';
     }
@@ -126,24 +149,25 @@ class _PantallaCocinaState extends State<PantallaCocina> {
   bool _retrasado(Pedido pedido) {
     final referencia = pedido.fechaHoraEntrega ?? pedido.creadoEn;
     if (referencia == null) return false;
-    return DateTime.now().difference(referencia).inMinutes > 0;
+    return Formato.ahoraEnMexico().difference(referencia).inMinutes > 0;
   }
 
   Widget _acciones(Pedido pedido) {
+    final bool ocupado = _idPedidoEnAccion != null;
     switch (pedido.estado) {
       case 'PAGADO':
         return FilledButton(
-          onPressed: () => _accion(pedido, 'preparacion'),
+          onPressed: ocupado ? null : () => _accion(pedido, 'preparacion'),
           child: const Text('Iniciar preparación'),
         );
       case 'EN_PREPARACION':
         return FilledButton(
-          onPressed: () => _accion(pedido, 'listo'),
+          onPressed: ocupado ? null : () => _accion(pedido, 'listo'),
           child: const Text('Terminado'),
         );
       case 'LISTO':
         return FilledButton(
-          onPressed: () => _accion(pedido, 'entregado'),
+          onPressed: ocupado ? null : () => _accion(pedido, 'entregado'),
           child: const Text('Marcar entregado'),
         );
       default:
@@ -155,121 +179,131 @@ class _PantallaCocinaState extends State<PantallaCocina> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      body: RefreshIndicator(
-        onRefresh: _cargar,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: <Widget>[
-            const EncabezadoPantalla(
-              titulo: 'Tablero de cocina',
-              subtitulo: 'Prepara y entrega los pedidos',
-              ilustracion: ModuloIlustracion.cocina,
-              padding: EdgeInsets.only(bottom: 8),
-            ),
-            Card(
-              child: Padding(
+      body: Column(
+        children: <Widget>[
+          const EncabezadoPantalla(
+            titulo: 'Tablero de cocina',
+            subtitulo: 'Prepara y entrega los pedidos',
+            ilustracion: ModuloIlustracion.cocina,
+            redondearInferior: true,
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _cargar,
+              child: ListView(
                 padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: <Widget>[
-                    const Icon(IconosCafeteria.cocina),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Pedidos activos: ${_pedidos.length} · '
-                        'Actualizado: ${Formato.horaConSegundos(_actualizado)}',
+                children: <Widget>[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: <Widget>[
+                          const Icon(IconosCafeteria.cocina),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Pedidos activos: ${_pedidos.length} · '
+                              'Actualizado: ${Formato.horaConSegundos(_actualizado)}',
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: _cargar,
+                            icon: const Icon(Icons.refresh),
+                            tooltip: 'Actualizar',
+                          ),
+                        ],
                       ),
                     ),
-                    IconButton(
-                      onPressed: _cargar,
-                      icon: const Icon(Icons.refresh),
-                      tooltip: 'Actualizar',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            PanelEstado(
-              cargando: _cargando && _pedidos.isEmpty,
-              error: _error,
-              mensajeVacio: _pedidos.isEmpty ? 'No hay pedidos en cocina.' : '',
-              alReintentar: _error == null ? null : _cargar,
-              child: Column(
-                children: _pedidos
-                    .map(
-                      (Pedido pedido) => Card(
-                        color: _retrasado(pedido)
-                            ? TemaCafeteria.error.withValues(alpha: 0.08)
-                            : null,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              Row(
-                                children: <Widget>[
-                                  Expanded(
-                                    child: Text(
-                                      '${pedido.folio} · ${pedido.nombreVisible}',
-                                      style: const TextStyle(
-                                        color: TemaCafeteria.azulMarino,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: TemaCafeteria.textoTitulo,
+                  ),
+                  const SizedBox(height: 12),
+                  PanelEstado(
+                    cargando: _cargando && _pedidos.isEmpty,
+                    error: _error,
+                    mensajeVacio: _pedidos.isEmpty
+                        ? 'No hay pedidos en cocina.'
+                        : '',
+                    alReintentar: _error == null ? null : _cargar,
+                    child: Column(
+                      children: _pedidos
+                          .map(
+                            (Pedido pedido) => Card(
+                              color: _retrasado(pedido)
+                                  ? TemaCafeteria.error.withValues(alpha: 0.08)
+                                  : null,
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[
+                                    Row(
+                                      children: <Widget>[
+                                        Expanded(
+                                          child: Text(
+                                            '${pedido.folio} · ${pedido.nombreVisible}',
+                                            style: const TextStyle(
+                                              color: TemaCafeteria.azulMarino,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize:
+                                                  TemaCafeteria.textoTitulo,
+                                            ),
+                                          ),
+                                        ),
+                                        Chip(label: Text(pedido.estadoVisible)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Tipo: ${pedido.tipoVisible} · '
+                                      'Registro: ${Formato.horaConSegundos(pedido.creadoEn)}',
+                                    ),
+                                    Text(
+                                      'Recolección: '
+                                      '${Formato.horaConSegundos(pedido.fechaHoraEntrega)}',
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      '${_tiempo(pedido)}${_retrasado(pedido) ? ' · Retrasado' : ''}',
+                                      style: TextStyle(
+                                        color: _retrasado(pedido)
+                                            ? TemaCafeteria.error
+                                            : TemaCafeteria.textoSuave,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                  ),
-                                  Chip(label: Text(pedido.estadoVisible)),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Tipo: ${pedido.tipoVisible} · '
-                                'Registro: ${Formato.horaConSegundos(pedido.creadoEn)}',
-                              ),
-                              Text(
-                                'Recolección: '
-                                '${Formato.horaConSegundos(pedido.fechaHoraEntrega)}',
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '${_tiempo(pedido)}${_retrasado(pedido) ? ' · Retrasado' : ''}',
-                                style: TextStyle(
-                                  color: _retrasado(pedido)
-                                      ? TemaCafeteria.error
-                                      : TemaCafeteria.textoSuave,
-                                  fontWeight: FontWeight.w700,
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Actualizado: '
+                                      '${Formato.horaConSegundos(pedido.actualizadoEn ?? pedido.creadoEn)}',
+                                      style: const TextStyle(
+                                        color: TemaCafeteria.textoSuave,
+                                        fontSize: TemaCafeteria.textoEtiqueta,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    ...pedido.items.map(
+                                      (ItemPedido item) => Text(
+                                        '${item.cantidad} × ${item.nombreProducto}',
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: _acciones(pedido),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Actualizado: '
-                                '${Formato.horaConSegundos(pedido.actualizadoEn ?? pedido.creadoEn)}',
-                                style: const TextStyle(
-                                  color: TemaCafeteria.textoSuave,
-                                  fontSize: TemaCafeteria.textoEtiqueta,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              ...pedido.items.map(
-                                (ItemPedido item) => Text(
-                                  '${item.cantidad}x ${item.nombreProducto}',
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: _acciones(pedido),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

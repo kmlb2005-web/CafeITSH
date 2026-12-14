@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 import 'dart:html';
 
@@ -28,7 +30,7 @@ Future<RespuestaHttp> peticionPlataforma({
   } else {
     solicitud.send(cuerpo);
   }
-  await completado.future;
+  await _esperarConLimite(completado.future, solicitud);
   return RespuestaHttp(solicitud.status ?? 0, solicitud.responseText ?? '');
 }
 
@@ -59,6 +61,19 @@ Future<RespuestaHttp> peticionArchivoPlataforma({
     }
   });
   solicitud.send(formulario);
-  await completado.future;
+  await _esperarConLimite(completado.future, solicitud);
   return RespuestaHttp(solicitud.status ?? 0, solicitud.responseText ?? '');
+}
+
+/// Espera la respuesta con un tope de 15 segundos (igual que en la
+/// plataforma IO): al excederse se aborta la petición y se lanza
+/// `ExcepcionRed` con el mismo mensaje de siempre.
+Future<void> _esperarConLimite(Future<void> espera, HttpRequest solicitud) {
+  return espera.timeout(
+    const Duration(seconds: 15),
+    onTimeout: () {
+      solicitud.abort();
+      throw const ExcepcionRed('No se pudo conectar con el servidor.');
+    },
+  );
 }

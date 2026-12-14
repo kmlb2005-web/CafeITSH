@@ -25,7 +25,7 @@ se abordará después del Sprint 5 y requerirá su propia spec aprobada.
 | Componente | Tecnología |
 |---|---|
 | Backend | Java 17 + Spring Boot 4.1.2 (Maven Wrapper) |
-| Base de datos | MySQL 8 en Docker Compose; migraciones con Flyway |
+| Base de datos | PostgreSQL 17 en Docker Compose; migraciones con Flyway |
 | Autenticación | JWT (jjwt 0.13.0), contraseñas con BCrypt |
 | Frontend | Flutter/Dart (pendiente de crear) |
 
@@ -68,15 +68,17 @@ rem Edita .env y pon tus valores reales (no lo subas a Git)
 docker compose up -d
 ```
 
-Esto levanta MySQL 8 en el puerto **3307** con la base `cafeitsh_db`
-(usuario `cafe_admin`, nunca root desde la aplicación).
+Esto levanta PostgreSQL 17 en el puerto **5432** con la base `cafeitsh_db`
+(usuario `cafe_admin`, nunca el superusuario `postgres` desde la aplicación).
+El servicio MySQL anterior quedó comentado en `docker-compose.yml`; su
+volumen se conserva como respaldo (spec 020).
 
 ### 3. Variables de entorno del backend
 
 En la misma ventana de terminal antes de correr Maven:
 
 ```cmd
-set DB_PASSWORD=<valor de MYSQL_PASSWORD de tu database/.env>
+set DB_PASSWORD=<valor de DB_PASSWORD de tu database/.env>
 set JWT_SECRET=<secreto de al menos 32 caracteres>
 ```
 
@@ -100,7 +102,7 @@ mvnw.cmd test
 mvnw.cmd package
 ```
 
-Requieren MySQL arriba (paso 2) y las variables del paso 3.
+Requieren PostgreSQL arriba (paso 2) y las variables del paso 3.
 
 ## Trabajo en equipo por ramas
 

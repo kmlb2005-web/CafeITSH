@@ -6,7 +6,7 @@
     "background_color": "#0B1F44",
     "theme_color": "#0B1F44",
     "description": "Pedidos anticipados de la cafetería del ITSH.",
-    "orientation": "any",
+    "orientation": "portrait",
     "prefer_related_applications": false,
     "icons": [
         {

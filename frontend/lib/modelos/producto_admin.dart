@@ -31,7 +31,7 @@ class ProductoAdmin {
         ? datosCategoria
         : const <String, dynamic>{};
     return ProductoAdmin(
-      id: (datos['id'] as num).toInt(),
+      id: (datos['id'] as num?)?.toInt() ?? 0,
       nombre: datos['nombre']?.toString() ?? '',
       descripcion: datos['descripcion']?.toString() ?? '',
       precio: double.tryParse(datos['precio']?.toString() ?? '0') ?? 0,

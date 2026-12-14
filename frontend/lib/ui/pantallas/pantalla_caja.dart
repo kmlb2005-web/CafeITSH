@@ -18,6 +18,7 @@ import '../widgets/formularios_operativos.dart';
 import '../widgets/iconos_cafeteria.dart';
 import '../widgets/imagen_producto.dart';
 import '../widgets/panel_estado.dart';
+import '../widgets/pestanas_pastilla.dart';
 
 class PantallaCaja extends StatefulWidget {
   final RepositorioCaja repositorio;
@@ -65,7 +66,12 @@ class _PantallaCajaState extends State<PantallaCaja>
   bool _hayBusqueda = false;
   int _secuencia = 0;
   Timer? _temporizadorBusqueda;
+  Timer? _temporizadorBusquedaCobro;
   String? _error;
+
+  /// Error de la búsqueda de productos: se muestra junto al campo en lugar
+  /// de reemplazar toda la pantalla (hallazgo 8).
+  String? _errorBusqueda;
 
   @override
   void initState() {
@@ -77,6 +83,7 @@ class _PantallaCajaState extends State<PantallaCaja>
   @override
   void dispose() {
     _temporizadorBusqueda?.cancel();
+    _temporizadorBusquedaCobro?.cancel();
     _control.dispose();
     _cliente.dispose();
     _busqueda.dispose();
@@ -86,9 +93,11 @@ class _PantallaCajaState extends State<PantallaCaja>
 
   Future<void> _cargar() async {
     final int token = ++_secuencia;
+    _temporizadorBusqueda?.cancel();
     _reintentarEscritura = null;
     setState(() {
       _cargando = true;
+      _buscando = false;
       _error = null;
     });
     try {
@@ -111,26 +120,32 @@ class _PantallaCajaState extends State<PantallaCaja>
         _pedidos = resultados[2] as List<Pedido>;
         _corte = resultados[3] as CorteCaja;
         _cargando = false;
+        _buscando = false;
         _cargaInicial = false;
       });
     } on ExcepcionApi catch (fallo) {
-      if (!mounted) return;
-      setState(() {
-        _error = fallo.mensaje;
-        _cargando = false;
-        _cargaInicial = false;
-      });
+      if (!mounted || token != _secuencia) return;
+      _publicarErrorCarga(fallo.mensaje);
     } catch (fallo) {
       if (!mounted || token != _secuencia) return;
-      setState(() {
-        _error = mensajeDeError(
-          fallo,
-          'No se pudo cargar la operación de caja.',
-        );
-        _cargando = false;
-        _cargaInicial = false;
-      });
+      _publicarErrorCarga(
+        mensajeDeError(fallo, 'No se pudo cargar la operación de caja.'),
+      );
     }
+  }
+
+  /// Fallo de una carga: sin nada que mostrar se conserva el panel de
+  /// reintento; con datos en pantalla se mantiene la última lista conocida y
+  /// no se sustituye toda la interfaz (hallazgo 20).
+  void _publicarErrorCarga(String mensaje) {
+    if (!mounted) return;
+    final bool sinDatos = _pedidos.isEmpty;
+    setState(() {
+      _error = sinDatos ? mensaje : null;
+      _cargando = false;
+      _buscando = false;
+      _cargaInicial = false;
+    });
   }
 
   /// Recarga solo los productos (búsqueda y categorías) sin reemplazar el
@@ -138,6 +153,9 @@ class _PantallaCajaState extends State<PantallaCaja>
   /// cuatro destinos completos de `_cargar` por cada tecla.
   Future<void> _cargarProductos() async {
     final int token = ++_secuencia;
+    // Una búsqueda nunca debe reactivar la escritura pendiente anterior
+    // (hallazgo 5).
+    _reintentarEscritura = null;
     try {
       final productos = await widget.repositorioMenu.listarProductos(
         _categoria,
@@ -151,18 +169,22 @@ class _PantallaCajaState extends State<PantallaCaja>
         }
         _cargando = false;
         _buscando = false;
+        _errorBusqueda = null;
       });
     } on ExcepcionApi catch (fallo) {
       if (!mounted || token != _secuencia) return;
       setState(() {
-        _error = fallo.mensaje;
+        _errorBusqueda = fallo.mensaje;
         _cargando = false;
         _buscando = false;
       });
     } catch (fallo) {
       if (!mounted || token != _secuencia) return;
       setState(() {
-        _error = mensajeDeError(fallo, 'No se pudo actualizar los productos.');
+        _errorBusqueda = mensajeDeError(
+          fallo,
+          'No se pudo actualizar los productos.',
+        );
         _cargando = false;
         _buscando = false;
       });
@@ -171,7 +193,12 @@ class _PantallaCajaState extends State<PantallaCaja>
 
   void _buscarProductos() {
     _temporizadorBusqueda?.cancel();
-    if (!_buscando) setState(() => _buscando = true);
+    if (!_buscando || _errorBusqueda != null) {
+      setState(() {
+        _buscando = true;
+        _errorBusqueda = null;
+      });
+    }
     _temporizadorBusqueda = Timer(
       const Duration(milliseconds: 350),
       _cargarProductos,
@@ -179,9 +206,29 @@ class _PantallaCajaState extends State<PantallaCaja>
   }
 
   void _limpiarBusqueda() {
+    _temporizadorBusqueda?.cancel();
     _busqueda.clear();
-    setState(() => _hayBusqueda = false);
+    setState(() {
+      _hayBusqueda = false;
+      _errorBusqueda = null;
+    });
     _cargarProductos();
+  }
+
+  /// Búsqueda local de pedidos (pestaña Cobrar) con el mismo debounce de
+  /// 350 ms que la del catálogo (hallazgo 10).
+  void _buscarPedidos() {
+    _temporizadorBusquedaCobro?.cancel();
+    _temporizadorBusquedaCobro = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// Aviso de una operación fallida que no sustituye la pantalla (hallazgo 20).
+  void _avisar(String mensaje) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
   double get _total {
@@ -197,10 +244,6 @@ class _PantallaCajaState extends State<PantallaCaja>
       _cantidades.values.fold<int>(0, (int suma, int valor) => suma + valor);
 
   Future<void> _registrar({Map<String, dynamic>? solicitud}) async {
-    if (solicitud == null && _items == 0) {
-      setState(() => _error = 'Selecciona al menos un producto.');
-      return;
-    }
     final datos =
         solicitud ??
         <String, dynamic>{
@@ -244,56 +287,76 @@ class _PantallaCajaState extends State<PantallaCaja>
       if (!mounted) return;
       setState(() {
         _registrando = false;
+        // Se conserva el panel con "Reintentar" para volver a ejecutar la
+        // misma escritura (hallazgo 20, comportamiento existente).
         _error = fallo.mensaje;
       });
+      _avisar(fallo.mensaje);
     } catch (fallo) {
       if (!mounted) return;
+      final String mensaje = mensajeDeError(
+        fallo,
+        'No se pudo registrar el pedido.',
+      );
       setState(() {
         _registrando = false;
-        _error = mensajeDeError(fallo, 'No se pudo registrar el pedido.');
+        _error = mensaje;
       });
+      _avisar(mensaje);
     }
   }
 
   Future<void> _pagar(Pedido pedido) async {
+    // Estado de la operación para mantener "Cerrar" deshabilitado mientras
+    // el cobro está en curso (hallazgo 6).
+    final ValueNotifier<bool> operacion = ValueNotifier<bool>(false);
     await mostrarFormulario(
       context: context,
       titulo: 'Cobrar pedido ${pedido.folio}',
+      operacionEnCurso: operacion,
       contenido: (VoidCallback cerrar) {
         Future<void> cobrar(Map<String, dynamic> datos) async {
-          _reintentarEscritura = () => cobrar(datos);
-          await widget.repositorio.registrarPago(pedido.id, datos);
-          _reintentarEscritura = null;
-          await _cargar();
-          if (mounted) cerrar();
+          operacion.value = true;
+          try {
+            _reintentarEscritura = () => cobrar(datos);
+            await widget.repositorio.registrarPago(pedido.id, datos);
+            _reintentarEscritura = null;
+            await _cargar();
+            if (mounted) cerrar();
+          } finally {
+            operacion.value = false;
+          }
         }
 
         return FormularioPago(
           pedido: pedido,
           alPagar: cobrar,
-          alFallar: (String mensaje) {
-            if (!mounted) return;
-            setState(() {
-              _error = mensaje;
-            });
-            cerrar();
-          },
+          // El diálogo permanece abierto mostrando el error junto al
+          // formulario: solo se avisa sin sustituir la pantalla (hallazgo 7).
+          alFallar: _avisar,
         );
       },
     );
   }
 
   Future<void> _cancelar(Pedido pedido) async {
+    final ValueNotifier<bool> operacion = ValueNotifier<bool>(false);
     await mostrarFormulario(
       context: context,
       titulo: 'Cancelar pedido ${pedido.folio}',
+      operacionEnCurso: operacion,
       contenido: (VoidCallback cerrar) {
         Future<void> cancelar(Map<String, dynamic> datos) async {
-          _reintentarEscritura = () => cancelar(datos);
-          await widget.repositorio.cancelarPedido(pedido.id, datos);
-          _reintentarEscritura = null;
-          await _cargar();
-          if (mounted) cerrar();
+          operacion.value = true;
+          try {
+            _reintentarEscritura = () => cancelar(datos);
+            await widget.repositorio.cancelarPedido(pedido.id, datos);
+            _reintentarEscritura = null;
+            await _cargar();
+            if (mounted) cerrar();
+          } finally {
+            operacion.value = false;
+          }
         }
 
         return FormularioCancelacion(pedido: pedido, alCancelar: cancelar);
@@ -383,26 +446,12 @@ class _PantallaCajaState extends State<PantallaCaja>
           ],
         ),
         const SizedBox(height: 8),
-        TabBar(
-          controller: _control,
-          labelColor: TemaCafeteria.blanco,
-          unselectedLabelColor: TemaCafeteria.blanco.withValues(alpha: 0.68),
-          indicatorColor: TemaCafeteria.naranja,
-          indicatorSize: TabBarIndicatorSize.tab,
-          indicatorWeight: 3,
-          dividerColor: Colors.transparent,
-          labelStyle: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
-          unselectedLabelStyle: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-          tabs: const <Widget>[
-            Tab(text: 'Capturar'),
-            Tab(text: 'Cobrar'),
-            Tab(text: 'Corte'),
+        PestanasPastilla(
+          control: _control,
+          pestanas: const <Pastilla>[
+            Pastilla('Capturar', IconosCafeteria.pedidos),
+            Pastilla('Cobrar', IconosCafeteria.pago),
+            Pastilla('Corte', IconosCafeteria.caja),
           ],
         ),
       ],
@@ -457,6 +506,16 @@ class _PantallaCajaState extends State<PantallaCaja>
               minHeight: 3,
               color: TemaCafeteria.azulCaja,
               backgroundColor: TemaCafeteria.azulCajaSuave,
+            ),
+          ),
+        ],
+        if (_errorBusqueda != null) ...<Widget>[
+          const SizedBox(height: 6),
+          Text(
+            _errorBusqueda!,
+            style: const TextStyle(
+              color: TemaCafeteria.error,
+              fontSize: TemaCafeteria.textoAyuda,
             ),
           ),
         ],
@@ -915,7 +974,7 @@ class _PantallaCajaState extends State<PantallaCaja>
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            _contador('$cantidad×'),
+            _contador('$cantidad ×'),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -1239,7 +1298,7 @@ class _PantallaCajaState extends State<PantallaCaja>
           padding: const EdgeInsets.only(top: 6),
           child: Row(
             children: <Widget>[
-              _contador('${item.cantidad}×'),
+              _contador('${item.cantidad} ×'),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1391,7 +1450,7 @@ class _PantallaCajaState extends State<PantallaCaja>
             prefixIcon: Icon(IconosCafeteria.buscar),
             isDense: true,
           ),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => _buscarPedidos(),
         ),
         const SizedBox(height: 8),
         Row(
@@ -1727,7 +1786,36 @@ class _PantallaCajaState extends State<PantallaCaja>
 
   Widget _seccionCorte() {
     final corte = _corte;
-    if (corte == null) return const SizedBox.shrink();
+    if (corte == null) {
+      // Mientras carga el corte la pestaña nunca queda en blanco (hallazgo 18).
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: TemaCafeteria.azulCaja,
+                ),
+              ),
+              SizedBox(height: 12),
+              Text(
+                'Cargando el corte del día...',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: TemaCafeteria.textoSuave,
+                  fontSize: TemaCafeteria.textoAyuda,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[

@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Pruebas de integración del módulo de pedidos (Sprint 2).
- * Corren contra MySQL real. Se configura horario amplio para disponer
+ * Corren contra PostgreSQL real. Se configura horario amplio para disponer
  * de ventana válida durante la ejecución.
  */
 @SpringBootTest(properties = {

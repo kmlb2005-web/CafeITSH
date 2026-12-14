@@ -16,6 +16,7 @@ import '../widgets/iconos_cafeteria.dart';
 import '../widgets/imagen_producto.dart';
 import '../widgets/panel_estado.dart';
 import '../widgets/pestanas_azules.dart';
+import '../widgets/pestanas_pastilla.dart';
 import '../widgets/tarjeta_cafeteria.dart';
 
 class PantallaAdministracion extends StatefulWidget {
@@ -34,13 +35,17 @@ class PantallaAdministracion extends StatefulWidget {
   State<PantallaAdministracion> createState() => _PantallaAdministracionState();
 }
 
-class _PantallaAdministracionState extends State<PantallaAdministracion> {
+class _PantallaAdministracionState extends State<PantallaAdministracion>
+    with SingleTickerProviderStateMixin {
   static const Set<String> _correosProtegidos = <String>{
     'admin@cafeitsh.mx',
     'caja@cafeitsh.mx',
     'cocina@cafeitsh.mx',
     'cliente@cafeitsh.mx',
   };
+
+  /// Controlador de las pestañas tipo pastilla de la spec 022.
+  late final TabController _control;
 
   List<CategoriaAdmin> _categorias = const <CategoriaAdmin>[];
   List<ProductoAdmin> _productos = const <ProductoAdmin>[];
@@ -51,7 +56,14 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
   @override
   void initState() {
     super.initState();
+    _control = TabController(length: 4, vsync: this);
     _cargar();
+  }
+
+  @override
+  void dispose() {
+    _control.dispose();
+    super.dispose();
   }
 
   Future<void> _cargar() async {
@@ -141,7 +153,10 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
   }
 
   Future<void> _eliminarUsuario(Usuario usuario) async {
-    if (_correosProtegidos.contains(usuario.correo)) return;
+    if (_correosProtegidos.contains(usuario.correo)) {
+      _avisar('Esta cuenta está protegida y no se puede eliminar.');
+      return;
+    }
     if (!await _confirmarEliminacion(usuario.nombre)) return;
     await _ejecutar(() => widget.repositorio.eliminarUsuario(usuario.id));
   }
@@ -238,109 +253,91 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: TemaCafeteria.fondo,
-      body: DefaultTabController(
-        length: 4,
-        child: Column(
-          children: <Widget>[
-            EncabezadoPantalla(
-              titulo: 'Administración',
-              subtitulo:
-                  'Administra catálogos, usuarios y consulta el asistente IA.',
-              ilustracion: ModuloIlustracion.administracion,
-              acciones: <Widget>[
-                if (widget.alCerrarSesion != null)
-                  IconButton(
-                    onPressed: widget.alCerrarSesion,
-                    icon: const Icon(IconosCafeteria.cerrarSesion),
-                    tooltip: 'Cerrar sesión',
-                  ),
+      body: Column(
+        children: <Widget>[
+          EncabezadoPantalla(
+            titulo: 'Administración',
+            subtitulo:
+                'Administra catálogos, usuarios y consulta el asistente IA.',
+            ilustracion: ModuloIlustracion.administracion,
+            acciones: <Widget>[
+              if (widget.alCerrarSesion != null)
+                IconButton(
+                  onPressed: widget.alCerrarSesion,
+                  icon: const Icon(IconosCafeteria.cerrarSesion),
+                  tooltip: 'Cerrar sesión',
+                ),
+            ],
+          ),
+          PestanasAzules(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+            child: PestanasPastilla(
+              control: _control,
+              pestanas: const <Pastilla>[
+                Pastilla('Categorías', IconosCafeteria.categoria),
+                Pastilla('Productos', IconosCafeteria.producto),
+                Pastilla('Usuarios', IconosCafeteria.usuarios),
+                Pastilla('Asistente IA', IconosCafeteria.asistenteIa),
               ],
             ),
-            PestanasAzules(
-              child: TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelColor: TemaCafeteria.blanco,
-                unselectedLabelColor: TemaCafeteria.blanco.withValues(
-                  alpha: 0.68,
-                ),
-                indicatorColor: TemaCafeteria.naranja,
-                indicatorWeight: 3,
-                dividerColor: Colors.transparent,
-                labelStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-                unselectedLabelStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-                tabs: const <Widget>[
-                  Tab(text: 'Categorías'),
-                  Tab(text: 'Productos'),
-                  Tab(text: 'Usuarios'),
-                  Tab(text: 'Asistente IA'),
-                ],
-              ),
-            ),
-            Expanded(
-              child: PanelEstado(
-                cargando: _cargando,
-                error: _error,
-                mensajeVacio: '',
-                alReintentar: _error == null ? null : _cargar,
-                child: LayoutBuilder(
-                  builder:
-                      (BuildContext context, BoxConstraints restricciones) {
-                        final ancho = restricciones.maxWidth;
-                        return RefreshIndicator(
-                          onRefresh: _cargar,
-                          child: TabBarView(
-                            children: <Widget>[
-                              _seccion(
-                                'Nueva categoría',
-                                () => _categoria(null),
-                                _lista(
-                                  _tarjetasCategorias(),
-                                  ancho,
-                                  'No hay categorías registradas.',
-                                ),
-                              ),
-                              _seccion(
-                                'Nuevo producto',
-                                () => _producto(null),
-                                _lista(
-                                  _tarjetasProductos(),
-                                  ancho,
-                                  'No hay productos registrados.',
-                                ),
-                              ),
-                              _seccion(
-                                'Nuevo usuario',
-                                () => _usuario(null),
-                                _lista(
-                                  _tarjetasUsuarios(),
-                                  ancho,
-                                  'No hay usuarios registrados.',
-                                ),
-                              ),
-                              ListView(
-                                padding: const EdgeInsets.all(16),
-                                children: <Widget>[
-                                  AsistenteIaAdmin(
-                                    repositorio: widget.repositorioAsistenteIa,
-                                  ),
-                                ],
-                              ),
-                            ],
+          ),
+          Expanded(
+            child: PanelEstado(
+              cargando: _cargando,
+              error: _error,
+              mensajeVacio: '',
+              alReintentar: _error == null ? null : _cargar,
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints restricciones) {
+                  final ancho = restricciones.maxWidth;
+                  return RefreshIndicator(
+                    onRefresh: _cargar,
+                    child: TabBarView(
+                      controller: _control,
+                      children: <Widget>[
+                        _seccion(
+                          'Nueva categoría',
+                          () => _categoria(null),
+                          _lista(
+                            _tarjetasCategorias(),
+                            ancho,
+                            'No hay categorías registradas.',
                           ),
-                        );
-                      },
-                ),
+                        ),
+                        _seccion(
+                          'Nuevo producto',
+                          () => _producto(null),
+                          _lista(
+                            _tarjetasProductos(),
+                            ancho,
+                            'No hay productos registrados.',
+                          ),
+                        ),
+                        _seccion(
+                          'Nuevo usuario',
+                          () => _usuario(null),
+                          _lista(
+                            _tarjetasUsuarios(),
+                            ancho,
+                            'No hay usuarios registrados.',
+                          ),
+                        ),
+                        ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: <Widget>[
+                            AsistenteIaAdmin(
+                              repositorio: widget.repositorioAsistenteIa,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -457,7 +454,7 @@ class _PantallaAdministracionState extends State<PantallaAdministracion> {
                   ),
                   activo: producto.activo,
                   eliminar: () => _eliminarProducto(producto),
-                  etiquetaActiva: 'Activo',
+                  etiquetaActiva: 'Desactivar',
                   etiquetaInactiva: 'Activar producto',
                 ),
               ],

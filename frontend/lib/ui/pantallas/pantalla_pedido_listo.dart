@@ -142,7 +142,7 @@ class PantallaPedidoListo extends StatelessWidget {
                               child: ElevatedButton.icon(
                                 onPressed: alVerDetalle,
                                 icon: const Icon(IconosCafeteria.pedidos),
-                                label: const Text('Ver detalle del pedido'),
+                                label: const Text('Volver al seguimiento'),
                               ),
                             ),
                           ],

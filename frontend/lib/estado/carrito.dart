@@ -16,14 +16,20 @@ class Carrito with ChangeNotifier {
   bool get estaVacio => _items.isEmpty;
 
   void agregar(Producto producto, [int cantidad = 1]) {
-    if (cantidad <= 0) return;
+    if (_sumar(producto, cantidad)) notifyListeners();
+  }
+
+  /// Suma el producto al carrito sin notificar. Devuelve false cuando la
+  /// suma no cambia nada (cantidad no positiva).
+  bool _sumar(Producto producto, int cantidad) {
+    if (cantidad <= 0) return false;
     final existente = _items.where((item) => item.producto.id == producto.id);
     if (existente.isNotEmpty) {
       existente.first.cantidad += cantidad;
     } else {
       _items.add(ItemCarrito(producto: producto, cantidad: cantidad));
     }
-    notifyListeners();
+    return true;
   }
 
   void cambiarCantidad(int productoId, int delta) {
@@ -45,7 +51,7 @@ class Carrito with ChangeNotifier {
 
   void agregarItemsDePedido(Pedido pedido) {
     for (final item in pedido.items) {
-      agregar(
+      _sumar(
         Producto(
           id: item.productoId,
           nombre: item.nombreProducto,
@@ -57,6 +63,9 @@ class Carrito with ChangeNotifier {
         item.cantidad,
       );
     }
+    // Una sola notificación al final: repetir un pedido no debe reconstruir
+    // la interfaz una vez por cada ítem agregado.
+    notifyListeners();
   }
 
   void limpiar() {

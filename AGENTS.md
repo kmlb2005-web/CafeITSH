@@ -35,9 +35,16 @@ Si un documento contradice al código, informar la diferencia y esperar decisió
   jpeg/png/webp/gif, ≤ 2 MB, nombre UUID, reemplazo) y servido público
   `GET /api/imagenes/productos/{id}`, con el campo `imagen` en
   `RespuestaProducto`. Verificado por el agente con `mvnw.cmd test`
-  (215 pruebas en verde) y `mvnw.cmd package` (BUILD SUCCESS) contra MySQL real;
-  **44 endpoints** documentados en `docs/endpoints-api.md`. Las suites de
-  integración usan rollback transaccional y no dejan residuo en MySQL.
+  (215 pruebas en verde) y `mvnw.cmd package` (BUILD SUCCESS) contra
+  PostgreSQL real; **44 endpoints** documentados en `docs/endpoints-api.md`.
+  Las suites de integración usan rollback transaccional y no dejan residuo
+  en la base. Migración de motor (10/12/2026, spec 020, rama
+  `migracion-postgresql`): MySQL 8 → PostgreSQL 17 en el puerto **5432**;
+  dependencias `org.postgresql:postgresql` y `flyway-database-postgresql`,
+  migraciones V1–V6 reescritas para PostgreSQL (base nueva) y datos
+  migrados con conteos y sumas verificados contra el origen; el servicio
+  MySQL quedó comentado en `database/docker-compose.yml` y su volumen
+  `mysql_data` se conserva como respaldo (sin borrar sin autorización).
 - `frontend/`: proyecto Flutter en `sprint-6-frontend` con las **diez pantallas**
   del flujo del cliente, conectadas a autenticación, menú y pedidos, más
   operaciones reales por rol según las specs 009/010: ADMIN administra catálogos,
@@ -73,8 +80,8 @@ Si un documento contradice al código, informar la diferencia y esperar decisió
   vertical fija y PWA) y el panel web interno (ADMIN/CAJA/COCINA), con rechazo
   tras el login del rol que no corresponde a la plataforma y URL de API por
   plataforma; verificado con `flutter analyze` sin issues, 122 pruebas, ambos
-  builds web y `flutter build apk --debug` OK. Sin commit ni push.
-- `specs/`: `autenticacion-usuarios/` (Sprint 0), `menu/` (Sprint 1), `pedidos/` (Sprint 2), `caja/` (Sprint 3), `cocina/` (Sprint 4), `cierre/` (Sprint 5), `frontend/` (Sprint 6), `007-ui-redesign/`, `008-funcionalidad-por-rol/`, `009-operacion-por-rol/`, `010-limpieza-y-crud-eliminacion/`, `011-disposicion-interfaz-por-rol/`, `012-agente-ia-admin/`, `013-rediseño-interfaces-responsivas/` (Sprint 7) y `014-correccion-mejora-integral-interfaces/` (Sprint 8), más `015-rediseno-modulo-caja/`, `016-rediseno-visual-caja/`, `017-mejora-panel-caja/` y `018-app-cliente-web-internos/`, más `019-restriccion-temas-asistente-ia/`. `docs/`: `AGENTS.md`, `bitacora-desarrollo.md`, `sprints.md` (plan por sprints), `guia-colaborador.md` (estado del sistema y patrones del código), `auditoria-interfaz-sprint8.md` (matriz de la revisión integral), `DESIGN.md`, `endpoints-api.md`, PDFs de pantallas.
+  builds web y los APK debug y release OK (el release, para compartir por sideload). Pestañas tipo pastilla unificadas en los apartados internos (14/12/2026, spec 022): widget compartido `PestanasPastilla` en Administrar y Caja, banner full-bleed con esquinas redondeadas en Inicio/Menú del día/Entregas/Tablero y parámetro `redondearInferior`; verificado con `flutter analyze` sin issues, 127 pruebas y `flutter build web` OK (panel y cliente). Sin commit ni push. Corrección de la caché del frontend en Docker (14/12/2026, corrección de la spec 021): `frontend/nginx.conf` sirve todo con `Cache-Control: no-cache` (antes marcaba los `.js` con `expires 7d`, y como Flutter web no hashea el nombre de `main.dart.js` el navegador y el service worker de Flutter seguían mostrando la interfaz anterior); para ver cualquier cambio de interfaz en los contenedores: `docker compose build <servicios>` + `docker compose up -d <servicios>` desde `database/` y un F5 normal (una sola vez hay que limpiar la caché del navegador: F12 → Application → Storage → Clear site data).
+- `specs/`: `autenticacion-usuarios/` (Sprint 0), `menu/` (Sprint 1), `pedidos/` (Sprint 2), `caja/` (Sprint 3), `cocina/` (Sprint 4), `cierre/` (Sprint 5), `frontend/` (Sprint 6), `007-ui-redesign/`, `008-funcionalidad-por-rol/`, `009-operacion-por-rol/`, `010-limpieza-y-crud-eliminacion/`, `011-disposicion-interfaz-por-rol/`, `012-agente-ia-admin/`, `013-rediseño-interfaces-responsivas/` (Sprint 7) y `014-correccion-mejora-integral-interfaces/` (Sprint 8), más `015-rediseno-modulo-caja/`, `016-rediseno-visual-caja/`, `017-mejora-panel-caja/` y `018-app-cliente-web-internos/`, más `019-restriccion-temas-asistente-ia/`, `020-migracion-postgresql/`, `021-dockerizacion/` y `022-pestanas-pastilla-unificadas/`. `docs/`: `AGENTS.md`, `bitacora-desarrollo.md`, `sprints.md` (plan por sprints), `guia-colaborador.md` (estado del sistema y patrones del código), `auditoria-interfaz-sprint8.md` (matriz de la revisión integral), `DESIGN.md`, `endpoints-api.md`, PDFs de pantallas.
 - Sin CI ni codegen. Backend sin linter/formatter propios; frontend usa
   `analysis_options.yaml` (`flutter analyze`) y `dart format .`.
 - Avance y decisiones registrados en `docs/bitacora-desarrollo.md` (revisar antes de continuar).
@@ -92,7 +99,7 @@ mvnw.cmd test -Dtest=BackendApplicationTests   # una sola prueba
 
 ### Requisitos previos (los tests los exigen)
 
-1. MySQL arriba: `docker compose up -d` desde `database/` (contenedor `cafeitsh-mysql`, puerto de host **3307**, no 3306).
+1. PostgreSQL arriba: `docker compose up -d` desde `database/` (contenedor `cafeitsh-postgres`, puerto de host **5432**).
 2. Variables de entorno en la shell antes de cualquier comando Maven:
    - `DB_PASSWORD` — valor en `database/.env`. **Sin ella todos los tests fallan.**
    - `JWT_SECRET` — secreto de firma JWT, mínimo 32 caracteres.
@@ -101,7 +108,7 @@ mvnw.cmd test -Dtest=BackendApplicationTests   # una sola prueba
      "Could not resolve placeholder 'JWT_SECRET'".
    - Opcionales: `ADMIN_CORREO` y `ADMIN_PASSWORD` para crear el primer administrador
      al arrancar con la tabla vacía (si no, solo se registra un aviso).
-3. `spring.jpa.hibernate.ddl-auto: validate` contra MySQL real: no hay H2 ni Testcontainers.
+3. `spring.jpa.hibernate.ddl-auto: validate` contra PostgreSQL real: no hay H2 ni Testcontainers.
    El esquema lo gestiona **Flyway** (migraciones en `backend/src/main/resources/db/migraciones/`);
    nunca editar una migración ya aplicada, siempre crear V(n+1).
 
@@ -115,9 +122,16 @@ URL del backend centralizada en `frontend/lib/config/configuracion_api.dart`
 (`http://localhost:8081`; emulador Android: `http://10.0.2.2:8081`, mediante
 `--dart-define=API_BASE_URL=...`). El token JWT se mantiene solo en memoria.
 
+Para ver cualquier cambio en los contenedores (`:5173` panel interno, `:3000`
+PWA del cliente), desde `database/`: `docker compose build <servicios>` y
+`docker compose up -d <servicios>`; no toca volúmenes ni datos. Después basta
+un F5 normal: `frontend/nginx.conf` sirve con `Cache-Control: no-cache` (corrección
+de la spec 021; antes los `.js` se cacheaban 7 días y los cambios no se veían).
+Para iterar sin Docker: `flutter run -d web-server --web-port 5174`.
+
 ## Base de datos
 
-- Orquestada con `database/docker-compose.yml` + `database/.env` → MySQL 8, BD `cafeitsh_db`, usuario `cafe_admin` (la aplicación nunca usa root).
+- Orquestada con `database/docker-compose.yml` + `database/.env` → PostgreSQL 17, puerto **5432**, BD `cafeitsh_db`, usuario `cafe_admin` (la aplicación nunca usa el superusuario `postgres`).
 - Flyway ya está integrado (Sprint 0): todo cambio de esquema es una migración
   nueva `V(n+1)__descripcion.sql` en `backend/src/main/resources/db/migraciones/`,
   documentada en la bitácora. Nunca editar una migración ya aplicada.

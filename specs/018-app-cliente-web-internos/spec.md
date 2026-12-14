@@ -67,7 +67,7 @@ La validación se ejecuta **después de un login correcto y antes de abrir el sh
 - Permiso `INTERNET` en el manifest principal (hoy solo está en debug).
 - Etiqueta visible `Cafetería ITSH`.
 - `android:screenOrientation="portrait"` en la actividad principal.
-- HTTP en claro permitido **solo en debug**; el build de release exige HTTPS.
+- HTTP en claro permitido en debug y, **de forma temporal**, en release para el backend local (red privada); se retirará al desplegar con HTTPS.
 - Sin cambios en `applicationId` ni en la firma (el APK de pruebas usa la firma debug).
 
 ### 5.6 PWA

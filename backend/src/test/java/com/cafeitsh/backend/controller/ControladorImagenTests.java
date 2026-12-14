@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Pruebas de integración de la carga y servido de imágenes de producto
  * (spec 013): subida solo ADMIN, validaciones de tipo, servido público
- * y 401/403/404. Corren contra MySQL real.
+ * y 401/403/404. Corren contra PostgreSQL real.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

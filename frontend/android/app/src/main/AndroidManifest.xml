@@ -1,7 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- La app del cliente consume la API del backend (spec 018). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Temporal: permite HTTP en claro hacia el backend local mientras no
+         exista HTTPS (spec 018). Retirar al desplegar con HTTPS. -->
     <application
+        android:usesCleartextTraffic="true"
         android:label="Cafetería ITSH"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

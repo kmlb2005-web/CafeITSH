@@ -25,5 +25,11 @@ class ConfiguracionApi {
     return 'http://localhost:8081';
   }
 
-  static Uri uri(String ruta) => Uri.parse('$urlBase$ruta');
+  /// Compone la URI de una ruta sobre la URL base. Se recorta cualquier
+  /// barra final de la base para que un `--dart-define=API_BASE_URL=http://IP:8081/`
+  /// no produzca `//api/...` (404).
+  static Uri uri(String ruta) {
+    final base = urlBase.replaceFirst(RegExp(r'/+$'), '');
+    return Uri.parse('$base$ruta');
+  }
 }
