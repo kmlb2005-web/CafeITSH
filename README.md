@@ -12,13 +12,16 @@ Proyecto académico desarrollado en equipo, guiado por especificaciones
 |---|---|---|
 | 0 | Flyway, seguridad JWT y autenticación/usuarios | ✅ Completado |
 | 1 | Menú: categorías y productos | ✅ Completado |
-| 2 | Pedidos (horario/ventana configurable; sin transiciones en este sprint) | ✅ Completado |
+| 2 | Pedidos (horario/ventana configurable) | ✅ Completado |
 | 3 | Caja (pago, cancelación, corte) | ✅ Completado |
 | 4 | Cocina (En preparación → Listo → Entregado) | ✅ Completado |
-| 5 | Cierre (documentación de endpoints y revisión de CORS) | ⏳ Pendiente |
+| 5 | Cierre (documentación de endpoints y revisión de CORS) | ✅ Completado |
+| 6–11 | Frontend Flutter (cliente + panel interno) | ✅ Completado |
+| — | Ampliaciones 007–022 (roles, rediseños, imágenes, PostgreSQL, Docker, pestañas) | ✅ Completado |
 
-El plan del backend está en [docs/sprints.md](docs/sprints.md). El frontend
-se abordará después del Sprint 5 y requerirá su propia spec aprobada.
+El plan está en [docs/sprints.md](docs/sprints.md), el historial de cierres
+en [docs/bitacora-desarrollo.md](docs/bitacora-desarrollo.md) y cada módulo
+tiene su especificación en [specs/](specs/).
 
 ## Tecnologías
 
@@ -27,7 +30,8 @@ se abordará después del Sprint 5 y requerirá su propia spec aprobada.
 | Backend | Java 17 + Spring Boot 4.1.2 (Maven Wrapper) |
 | Base de datos | PostgreSQL 17 en Docker Compose; migraciones con Flyway |
 | Autenticación | JWT (jjwt 0.13.0), contraseñas con BCrypt |
-| Frontend | Flutter/Dart (pendiente de crear) |
+| Frontend | Flutter/Dart (app cliente + panel web interno) |
+| Contenedores | Docker Compose (base, backend y los dos frontends) |
 
 ## Estructura del proyecto
 
@@ -40,40 +44,66 @@ cafeITSH/
 ├── .specify/memory/     # Constitución del proyecto
 ├── database/            # docker-compose.yml + .env (este último NUNCA se sube)
 ├── backend/             # API REST de Spring Boot (puerto 8081)
-└── frontend/            # Proyecto Flutter (pendiente de crear)
+└── frontend/            # Proyecto Flutter (app cliente e interna)
 ```
 
 ## Requisitos
 
 - Git
-- Java 17
-- Docker Desktop
-- (Más adelante) Flutter SDK, para el frontend
+- Docker Desktop (levanta base, backend y frontends)
+- Java 17 + variables de entorno (solo para correr el backend a mano o pruebas)
+- Flutter SDK (solo para desarrollar o regenerar el frontend)
 
-## Puesta en marcha
+## Cómo correr el proyecto (forma recomendada)
 
-### 1. Clonar el repositorio
+Con Docker arriba **no hace falta** compilar nada a mano: un solo comando
+levanta la base de datos, la API y las dos webs.
 
 ```cmd
 git clone https://github.com/kmlb2005-web/CafeITSH.git
-cd CafeITSH
+cd CafeITSH\database
+copy .env.example .env
+rem Edita .env y pon tus valores reales (nunca se sube a Git)
+docker compose up -d --build
 ```
 
-### 2. Configurar la base de datos
+> `JWT_SECRET` y `DB_PASSWORD` se leen de `database/.env`; sin ellos
+> Compose no levanta el backend (te lo avisa con un mensaje claro).
+
+### Servicios y puertos
+
+| Servicio | Contenedor | URL / puerto |
+|---|---|---|
+| PostgreSQL 17 | `cafeitsh-postgres` | `localhost:5432` |
+| Backend (API) | `cafeitsh-backend` | `http://localhost:8081` |
+| PWA del cliente | `cafeitsh-frontend-cliente` | `http://localhost:3000` |
+| Panel interno (ADMIN/CAJA/COCINA) | `cafeitsh-frontend-panel` | `http://localhost:5173` |
+
+Para ver cambios de interfaz en los contenedores: `docker compose build <servicios>`
++ `docker compose up -d <servicios>` desde `database/`, y un F5 normal
+(`nginx.conf` sirve con `Cache-Control: no-cache`).
+
+**Cuentas de prueba:** el primer ADMIN se crea con `ADMIN_CORREO` y
+`ADMIN_PASSWORD` en `database/.env` (solo si la tabla está vacía).
+
+### Aplicación Android (APK)
 
 ```cmd
-cd database
-copy .env.example .env
-rem Edita .env y pon tus valores reales (no lo subas a Git)
-docker compose up -d
+cd frontend
+flutter build apk --release --dart-define=MODO_APP=cliente
 ```
 
-Esto levanta PostgreSQL 17 en el puerto **5432** con la base `cafeitsh_db`
-(usuario `cafe_admin`, nunca el superusuario `postgres` desde la aplicación).
-El servicio MySQL anterior quedó comentado en `docker-compose.yml`; su
-volumen se conserva como respaldo (spec 020).
+El APK se genera en `frontend/build/app/outputs/flutter-apk/app-release.apk`.
+Opciones de compilación:
 
-### 3. Variables de entorno del backend
+- `MODO_APP=cliente` → app del CLIENTE (la que se instala en el celular).
+- `MODO_APP=panel` → panel web interno (ADMIN/CAJA/COCINA), para `flutter build web`.
+- `--dart-define=API_BASE_URL=http://<IP-del-servidor>:8081` → **obligatorio en
+  un celular físico**, porque `localhost` sería el propio teléfono.
+
+## Desarrollo a mano (sin Docker para backend/frontends)
+
+### Variables de entorno del backend
 
 En la misma ventana de terminal antes de correr Maven:
 
@@ -85,7 +115,7 @@ set JWT_SECRET=<secreto de al menos 32 caracteres>
 Opcionales para crear el primer ADMIN al arrancar con la tabla vacía:
 `ADMIN_CORREO` y `ADMIN_PASSWORD`.
 
-### 4. Arrancar el backend
+### Arrancar el backend
 
 ```cmd
 cd backend
@@ -94,7 +124,9 @@ mvnw.cmd spring-boot:run
 
 La API queda disponible en `http://localhost:8081`.
 
-### 5. Pruebas (obligatorio antes de cerrar una tarea)
+### Pruebas (obligatorio antes de cerrar una tarea)
+
+Backend:
 
 ```cmd
 cd backend
@@ -102,7 +134,15 @@ mvnw.cmd test
 mvnw.cmd package
 ```
 
-Requieren PostgreSQL arriba (paso 2) y las variables del paso 3.
+Requieren PostgreSQL arriba y las variables anteriores.
+
+Frontend:
+
+```cmd
+cd frontend
+flutter analyze
+flutter test
+```
 
 ## Trabajo en equipo por ramas
 
@@ -136,5 +176,6 @@ Flujo por sprint:
 - [docs/AGENTS.md](docs/AGENTS.md) — reglas detalladas del proyecto
 - [docs/sprints.md](docs/sprints.md) — plan acordado de sprints (compartido por todo el equipo)
 - [docs/bitacora-desarrollo.md](docs/bitacora-desarrollo.md) — historial de sprints cerrados
+- [docs/endpoints-api.md](docs/endpoints-api.md) — catálogo de endpoints de la API
 - [specs/](specs/) — especificaciones funcionales
 - `.specify/memory/contitution.md` — constitución del proyecto
